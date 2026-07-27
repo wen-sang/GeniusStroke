@@ -39,13 +39,13 @@ function initTradeModal() {
         });
     }
 
-    // 点击遮罩关闭
-    const modal = document.getElementById('tradeModal');
-    if (modal) {
-        modal.addEventListener('click', function (e) {
-            if (e.target === this) closeTradeModal();
-        });
+    // 卖出批次切换时，默认填入选中批次的可卖数量
+    const lotSelect = document.getElementById('tradeLot');
+    if (lotSelect) {
+        lotSelect.addEventListener('change', syncTradeVolumeWithSelectedLot);
     }
+
+    // 注意：弹窗不绑定遮罩点击关闭，避免误触丢失已填数据；关闭仅走 X / 取消按钮
 }
 
 function openTradeModal(type, stockCode = '', stockName = '') {
@@ -354,7 +354,22 @@ async function fetchStockNameAndLots(code, knownName = '') {
                 }
             };
         }), { disabled: false });
+
+        // 默认选中第一批次，同步填入其可卖数量
+        syncTradeVolumeWithSelectedLot();
     }
+}
+
+function syncTradeVolumeWithSelectedLot() {
+    // 卖出时默认填入选中批次的可卖数量，减少手工录入
+    const lotSelect = document.getElementById('tradeLot');
+    if (!lotSelect || lotSelect.selectedIndex < 0) return;
+    const selectedOption = lotSelect.options[lotSelect.selectedIndex];
+    if (!selectedOption) return;
+    const maxVol = parseFloat(selectedOption.getAttribute('data-maxvol'));
+    if (!Number.isFinite(maxVol) || maxVol <= 0) return;
+    document.getElementById('tradeVolume').value = maxVol;
+    calculateTradeTotal();
 }
 
 function resetLotSelection() {
