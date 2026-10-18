@@ -3,17 +3,22 @@
     const quoteCache = new Map();
     const inFlightBatch = new Map();
 
-    function normalizeCodes(codes) {
+    function uniqueCodes(codes) {
         const unique = new Set();
         (codes || []).forEach((code) => {
             const normalized = String(code || '').trim();
             if (normalized) unique.add(normalized);
         });
-        return Array.from(unique).slice(0, 50);
+        return Array.from(unique);
+    }
+
+    function normalizeCodes(codes) {
+        return uniqueCodes(codes).slice(0, 50);
     }
 
     function chunkCodes(codes, chunkSize = 5) {
-        const normalized = normalizeCodes(codes);
+        // 分块是为了把任意多的代码拆成多次请求，不能套用单次请求最多 50 个的上限
+        const normalized = uniqueCodes(codes);
         const chunks = [];
         for (let i = 0; i < normalized.length; i += chunkSize) {
             chunks.push(normalized.slice(i, i + chunkSize));

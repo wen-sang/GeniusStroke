@@ -294,11 +294,16 @@
                 <!-- 2. 交易记录 View -->
                 <div id="view-transactions" class="hidden" role="tabpanel" aria-labelledby="main-tab-transactions">
             <h1 class="section-title">交易管理</h1>
-            <div class="sub-tabs" role="tablist" aria-label="交易管理子导航">
+            <div class="sub-tabs" id="transactionSubTabs" role="tablist" aria-label="交易管理子导航">
                 <button class="sub-tab-item active" type="button" role="tab" aria-selected="true" aria-controls="transactions-orders-panel" data-action="switch-tab" data-group="transaction" data-tab="trade_orders">交易记录</button>
                 <button class="sub-tab-item" type="button" role="tab" aria-selected="false" aria-controls="transactions-corporate-actions-panel" data-action="switch-tab" data-group="transaction" data-tab="corporate_actions">企业事件</button>
             </div>
             <div id="transactions-orders-panel">
+                <div class="sub-tabs trade-order-side-filter" id="tradeOrderSideFilter" role="group" aria-label="交易方向筛选">
+                    <button class="sub-tab-item" type="button" data-action="switch-trade-order-side" data-side="ALL" aria-pressed="false">全部</button>
+                    <button class="sub-tab-item active" type="button" data-action="switch-trade-order-side" data-side="BUY" aria-pressed="true">买入</button>
+                    <button class="sub-tab-item" type="button" data-action="switch-trade-order-side" data-side="SELL" aria-pressed="false">卖出</button>
+                </div>
                 <table class="data-table fixed-layout">
                     <colgroup>
                         <col class="col-w-10"> <!-- 业务日期 -->
@@ -1496,7 +1501,7 @@
 
     <!-- Scripts -->
     <script src="/static/js/utils.js?v=20260717-refactor-r4"></script>
-    <script src="/static/js/quote-service.js?v=20260717-refactor-r4"></script>
+    <script src="/static/js/quote-service.js?v=20261018-quote-chunk-r1"></script>
     <script src="/static/js/app-core.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/app-ui.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/app-account.js?v=20260717-refactor-r4"></script>

@@ -49,6 +49,10 @@ function setupGlobalActionBindings() {
                 e.preventDefault();
                 if (typeof loadMoreList === 'function') loadMoreList(actionEl.getAttribute('data-target'));
                 break;
+            case 'switch-trade-order-side':
+                e.preventDefault();
+                if (typeof switchTradeOrderSideFilter === 'function') switchTradeOrderSideFilter(actionEl.getAttribute('data-side'));
+                break;
             case 'switch-tab':
                 e.preventDefault();
                 const group = actionEl.getAttribute('data-group');

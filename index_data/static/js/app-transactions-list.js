@@ -197,6 +197,116 @@ function getCorporateActionActionHtml(item) {
     return actions.join('<span style="margin: 0 6px; color: var(--border-color);">/</span>');
 }
 
+function getTradeOrderSideEmptyText(sideFilter) {
+    if (sideFilter === 'BUY') return '暂无买入记录';
+    if (sideFilter === 'SELL') return '暂无卖出记录';
+    return '暂无交易记录';
+}
+
+function syncTradeOrderSideFilterUI() {
+    document.querySelectorAll('#tradeOrderSideFilter [data-side]').forEach((button) => {
+        const isActive = button.dataset.side === state.tradeOrderSideFilter;
+        button.classList.toggle('active', isActive);
+        button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+}
+
+function switchTradeOrderSideFilter(sideFilter) {
+    if (!['ALL', 'BUY', 'SELL'].includes(sideFilter)) return;
+    if (state.tradeOrderSideFilter === sideFilter) return;
+    state.tradeOrderSideFilter = sideFilter;
+    syncTradeOrderSideFilterUI();
+    loadCurrentTabData();
+}
+
+function isStaleTradeOrderLoad(loadContext, requestSeq, accountId, sideFilter) {
+    return requestSeq !== state.tradeOrdersLoadSeq
+        || accountId !== state.currentAccount
+        || sideFilter !== state.tradeOrderSideFilter
+        || state.transactionSubTab !== 'trade_orders'
+        || isStaleContentLoad(loadContext, 'transactions');
+}
+
+function getTradeOrderPositiveNumber(value) {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function calculateTradeOrderHoldingResult(item, quote) {
+    if (item.side !== 'BUY' || item.status !== 'ACTIVE') return null;
+    const price = getTradeOrderPositiveNumber(quote && quote.price);
+    const remainingQuantity = getTradeOrderPositiveNumber(item.remaining_quantity);
+    const remainingCost = getTradeOrderPositiveNumber(item.remaining_cost);
+    if (price === null || remainingQuantity === null || remainingCost === null) return null;
+
+    const pnl = price * remainingQuantity - remainingCost;
+    return {
+        pnl,
+        returnRate: pnl / remainingCost,
+    };
+}
+
+function renderTradeOrderHoldingResult(row, result) {
+    const pnlEl = row.querySelector('.trade-order-pnl');
+    const returnRateEl = row.querySelector('.trade-order-return-rate');
+    if (!pnlEl || !returnRateEl) return;
+
+    [pnlEl, returnRateEl].forEach((cell) => {
+        cell.classList.remove('positive', 'negative');
+    });
+    if (!result) {
+        pnlEl.textContent = '--';
+        returnRateEl.textContent = '--';
+        return;
+    }
+
+    pnlEl.textContent = formatCurrency(result.pnl);
+    returnRateEl.textContent = formatPercent(result.returnRate);
+    const colorClass = getColorClass(result.pnl);
+    if (colorClass) {
+        pnlEl.classList.add(colorClass);
+        returnRateEl.classList.add(colorClass);
+    }
+}
+
+async function updateTradeOrderHoldingResults(loadContext, requestSeq, accountId, sideFilter) {
+    if (!window.quoteService) return;
+    if (isStaleTradeOrderLoad(loadContext, requestSeq, accountId, sideFilter)) return;
+
+    const tbody = document.querySelector('#transactions-orders-panel tbody');
+    if (!tbody) return;
+    const orders = state.tradeOrders.slice();
+    const codes = Array.from(new Set(orders.filter((item) => {
+        if (item.side !== 'BUY' || item.status !== 'ACTIVE') return false;
+        const remainingQuantity = getTradeOrderPositiveNumber(item.remaining_quantity);
+        const remainingCost = getTradeOrderPositiveNumber(item.remaining_cost);
+        return remainingQuantity !== null && remainingCost !== null && item.asset_code;
+    }).map((item) => item.asset_code)));
+    if (codes.length === 0) return;
+
+    const rows = new Map(Array.from(tbody.querySelectorAll('tr[data-order-id]')).map((row) => [
+        row.dataset.orderId,
+        row,
+    ]));
+
+    for (let index = 0; index < codes.length; index += 5) {
+        if (isStaleTradeOrderLoad(loadContext, requestSeq, accountId, sideFilter)) return;
+        const chunk = codes.slice(index, index + 5);
+        const result = await window.quoteService.fetchQuotes(chunk);
+        if (isStaleTradeOrderLoad(loadContext, requestSeq, accountId, sideFilter)) return;
+        const quotes = result && result.quotes ? result.quotes : {};
+
+        orders.forEach((item) => {
+            if (item.side !== 'BUY') return;
+            const quote = quotes[item.asset_code];
+            if (!quote) return;
+            const row = rows.get(String(item.row_id));
+            if (!row) return;
+            renderTradeOrderHoldingResult(row, calculateTradeOrderHoldingResult(item, quote));
+        });
+    }
+}
+
 function loadTransactions(loadContext = null) {
     if (state.transactionSubTab === 'corporate_actions') {
         return loadCorporateActionRows(loadContext, false);
@@ -207,7 +317,7 @@ function loadTransactions(loadContext = null) {
 function switchTransactionTab(tabName, loadContext = null, { reload = true } = {}) {
     state.transactionSubTab = tabName;
     if (typeof syncTabHash === 'function') syncTabHash();
-    document.querySelectorAll('#view-transactions .sub-tab-item').forEach((tab) => {
+    document.querySelectorAll('#transactionSubTabs .sub-tab-item').forEach((tab) => {
         const isTarget = (tab.innerText === '交易记录' && tabName === 'trade_orders')
             || (tab.innerText === '企业事件' && tabName === 'corporate_actions');
         tab.classList.toggle('active', isTarget);
@@ -225,13 +335,18 @@ function switchTransactionTab(tabName, loadContext = null, { reload = true } = {
 }
 
 window.switchTransactionTab = switchTransactionTab;
+window.switchTradeOrderSideFilter = switchTradeOrderSideFilter;
 
 async function loadTradeOrders(loadContext = null, append = false) {
     if (!state.currentAccount) return;
-    if (isStaleContentLoad(loadContext, 'transactions')) return;
+    const requestContext = loadContext || createCurrentContentLoadContext('transactions');
+    if (isStaleContentLoad(requestContext, 'transactions')) return;
 
     const tbody = document.querySelector('#transactions-orders-panel tbody');
     if (!tbody) return;
+    const requestSeq = ++state.tradeOrdersLoadSeq;
+    const accountId = state.currentAccount;
+    const sideFilter = state.tradeOrderSideFilter;
     const page = append ? (listPaginationState.transaction_orders.page + 1) : 1;
     if (!append) {
         resetPaginationState('transaction_orders');
@@ -241,25 +356,31 @@ async function loadTradeOrders(loadContext = null, append = false) {
         setPaginationLoading('transaction_orders', true);
     }
 
-    const result = await fetchApi(`/trade-orders?account_id=${state.currentAccount}&page=${page}&page_size=${DEFAULT_PAGE_SIZE}`);
-    if (isStaleContentLoad(loadContext, 'transactions')) return;
+    const params = new URLSearchParams({
+        account_id: String(accountId),
+        page: String(page),
+        page_size: String(DEFAULT_PAGE_SIZE),
+    });
+    if (sideFilter !== 'ALL') params.set('side', sideFilter);
+    const result = await fetchApi(`/trade-orders?${params.toString()}`);
+    if (isStaleTradeOrderLoad(requestContext, requestSeq, accountId, sideFilter)) return;
     if (!result) {
         listPaginationState.transaction_orders.loading = false;
         updatePaginationUI('transaction_orders');
         if (!append) {
-            renderTableStatusRow(tbody, 13, '暂无记录', { padded: true });
+            renderTableStatusRow(tbody, 13, getTradeOrderSideEmptyText(sideFilter), { padded: true });
         }
         return;
     }
 
     const items = applyPaginatedResult('transaction_orders', result, append);
     if (!append && items.length === 0) {
-        renderTableStatusRow(tbody, 13, '暂无记录', { padded: true });
+        renderTableStatusRow(tbody, 13, getTradeOrderSideEmptyText(sideFilter), { padded: true });
         return;
     }
 
     const rowsHtml = items.map((item) => `
-        <tr>
+        <tr data-order-id="${escapeHtmlAttr(String(item.row_id || ''))}">
             <td>${escapeHtml(item.biz_date || '--')}</td>
             <td class="stock-code">${escapeHtml(item.asset_code || '--')}</td>
             <td class="stock-name">${escapeHtml(item.asset_name || '--')}</td>
@@ -268,8 +389,8 @@ async function loadTradeOrders(loadContext = null, append = false) {
             <td class="number">${escapeHtml(String(getTradeOrderQuantityText(item)))}</td>
             <td class="number">${escapeHtml(String(getTradeOrderAmountText(item)))}</td>
             <td class="number">${escapeHtml(String(formatCurrency(item.transfer_fee || 0)))}</td>
-            <td class="number">${escapeHtml(String(getTradeOrderRealizedPnlText(item)))}</td>
-            <td class="number">${escapeHtml(String(getTradeOrderRealizedReturnRateText(item)))}</td>
+            <td class="number trade-order-pnl">${escapeHtml(String(getTradeOrderRealizedPnlText(item)))}</td>
+            <td class="number trade-order-return-rate">${escapeHtml(String(getTradeOrderRealizedReturnRateText(item)))}</td>
             <td class="center">${getCorporateActionStatusChip(item.status || 'ACTIVE')}</td>
             <td class="transaction-remark-cell" title="${escapeHtmlAttr(item.remark || '')}">${item.remark ? escapeHtml(item.remark) : '--'}</td>
             <td class="center">${getTradeOrderActionHtml(item)}</td>
@@ -279,6 +400,7 @@ async function loadTradeOrders(loadContext = null, append = false) {
     renderTableRows(tbody, rowsHtml, append);
 
     state.tradeOrders = listPaginationState.transaction_orders.items.slice();
+    updateTradeOrderHoldingResults(requestContext, requestSeq, accountId, sideFilter);
 }
 
 async function loadCorporateActionRows(loadContext = null, append = false) {

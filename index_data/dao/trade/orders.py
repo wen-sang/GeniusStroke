@@ -233,12 +233,23 @@ class TradeOrderMixin:
                 transfer_fee, tax, order_id,
             ))
 
-    def get_orders(self, account_id: int = 1, page: int = 1, page_size: int = 60) -> List[Dict]:
+    def get_orders(
+        self,
+        account_id: int = 1,
+        page: int = 1,
+        page_size: int = 60,
+        side: Optional[str] = None,
+    ) -> List[Dict]:
         """
         分页获取订单记录
         """
         offset = (page - 1) * page_size
-        sql = """
+        side_clause = "AND o.side = ?" if side else ""
+        params = [account_id]
+        if side:
+            params.append(side)
+        params.extend([page_size, offset])
+        sql = f"""
         SELECT
             o.order_id, o.order_no, o.account_id, o.asset_code, o.trade_time,
             o.side, o.order_type, o.price, o.volume, o.amount, o.commission, o.transfer_fee, o.tax,
@@ -248,12 +259,13 @@ class TradeOrderMixin:
         FROM trade_order o
         LEFT JOIN sys_asset_meta m ON o.asset_code = m.asset_code
         WHERE o.account_id = ?
+          {side_clause}
         ORDER BY o.trade_time DESC
         LIMIT ? OFFSET ?
         """
         with self.db_engine.get_connection(readonly=True) as conn:
             cursor = conn.cursor()
-            cursor.execute(sql, (account_id, page_size, offset))
+            cursor.execute(sql, params)
             rows = cursor.fetchall()
             return self._rows_to_dicts(cursor, rows)
 
@@ -281,12 +293,16 @@ class TradeOrderMixin:
             cursor.execute(sql, (account_id,))
             return self._rows_to_dicts(cursor, cursor.fetchall())
 
-    def get_order_count(self, account_id: int = 1) -> int:
+    def get_order_count(self, account_id: int = 1, side: Optional[str] = None) -> int:
         """获取订单总数"""
         sql = "SELECT count(*) FROM trade_order WHERE account_id = ?"
+        params = [account_id]
+        if side:
+            sql += " AND side = ?"
+            params.append(side)
         with self.db_engine.get_connection(readonly=True) as conn:
             cursor = conn.cursor()
-            cursor.execute(sql, (account_id,))
+            cursor.execute(sql, params)
             return cursor.fetchone()[0]
 
     @staticmethod

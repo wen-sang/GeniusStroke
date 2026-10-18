@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Query
 
 from api.models import PaginatedResponse
@@ -29,12 +31,20 @@ async def get_trade_orders(
     account_id: int = Query(1, description="账户ID"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(60, ge=1, le=100, description="每页数量"),
+    side: Optional[str] = Query(None, pattern="^(BUY|SELL)$", description="交易方向"),
 ):
-    result = trade_service.get_orders(account_id=account_id, page=page, page_size=page_size)
+    result = trade_service.get_orders(
+        account_id=account_id,
+        page=page,
+        page_size=page_size,
+        side=side,
+    )
     items = []
     for item in result.get("items", []):
         normalized_status = _normalize_status(item.get("status"))
         realized_return_rate = item.get("realized_return_rate")
+        remaining_quantity = item.get("remaining_quantity")
+        remaining_cost = item.get("remaining_cost")
         items.append(
             {
                 "row_kind": "trade_order",
@@ -54,6 +64,16 @@ async def get_trade_orders(
                 "commission": float(item.get("commission") or 0.0),
                 "transfer_fee": float(item.get("transfer_fee") or 0.0),
                 "tax": float(item.get("tax") or 0.0),
+                "remaining_quantity": (
+                    float(remaining_quantity)
+                    if remaining_quantity is not None
+                    else None
+                ),
+                "remaining_cost": (
+                    float(remaining_cost)
+                    if remaining_cost is not None
+                    else None
+                ),
                 "realized_pnl": float(item.get("realized_pnl") or 0.0),
                 "realized_return_rate": (
                     float(realized_return_rate)

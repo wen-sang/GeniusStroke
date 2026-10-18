@@ -50,6 +50,7 @@ class TradeService:
             dao=self.dao,
             position_dao=position_dao,
             quote_cache_dao=quote_cache_dao,
+            rebuild_service=account_rebuild_service,
         )
 
     def list_accounts_for_switch(self) -> List[Dict]:
@@ -163,8 +164,14 @@ class TradeService:
     def get_lots(self, asset_code: str, account_id: int = 1) -> List[Lot]:
         return self._query_ops.get_lots(asset_code, account_id)
 
-    def get_orders(self, account_id: int = 1, page: int = 1, page_size: int = 60) -> Dict:
-        return self._query_ops.get_orders(account_id, page, page_size)
+    def get_orders(
+        self,
+        account_id: int = 1,
+        page: int = 1,
+        page_size: int = 60,
+        side: Optional[str] = None,
+    ) -> Dict:
+        return self._query_ops.get_orders(account_id, page, page_size, side=side)
 
 
 trade_service = TradeService()

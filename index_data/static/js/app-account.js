@@ -470,7 +470,7 @@ function applyTabFromHash() {
 }
 
 function getActiveTransactionSubTabName() {
-    const active = document.querySelector('#view-transactions .sub-tab-item.active');
+    const active = document.querySelector('#transactionSubTabs .sub-tab-item.active');
     if (!active) return state.transactionSubTab;
     return active.innerText === '企业事件' ? 'corporate_actions' : 'trade_orders';
 }

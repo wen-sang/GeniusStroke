@@ -60,6 +60,8 @@ const state = {
     positionsQuoteLoading: false,
     tradeIdempotencyKey: null,
     tradeOrders: [],
+    tradeOrderSideFilter: 'BUY',
+    tradeOrdersLoadSeq: 0,
     corporateActions: [],
     transactionSubTab: 'trade_orders',
 };

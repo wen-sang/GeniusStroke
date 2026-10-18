@@ -1127,6 +1127,11 @@
     padding: 16px 24px 0;
 }
 
+.trade-order-side-filter {
+    margin-top: 0;
+    margin-bottom: 16px;
+}
+
 .am-sub-tabs {
     margin-top: 0;
     margin-bottom: 16px;

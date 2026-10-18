@@ -577,10 +577,11 @@ class TradeExecutionOperations:
 
 
 class TradeQueryOperations:
-    def __init__(self, dao, position_dao, quote_cache_dao):
+    def __init__(self, dao, position_dao, quote_cache_dao, rebuild_service):
         self.dao = dao
         self.position_dao = position_dao
         self.quote_cache_dao = quote_cache_dao
+        self.rebuild_service = rebuild_service
 
     def get_positions(
         self,
@@ -670,9 +671,19 @@ class TradeQueryOperations:
         account_id: int = 1,
         page: int = 1,
         page_size: int = 60,
+        side: Optional[str] = None,
     ) -> Dict:
-        orders_data = self.dao.get_orders(account_id, page, page_size)
-        total_count = self.dao.get_order_count(account_id)
+        orders_data = self.dao.get_orders(account_id, page, page_size, side=side)
+        total_count = self.dao.get_order_count(account_id, side=side)
+        has_active_buy = any(
+            item.get("side") == "BUY" and int(item.get("status") or 0) == 1
+            for item in orders_data
+        )
+        buy_lots = (
+            self.rebuild_service.get_replayed_buy_lots(account_id)
+            if has_active_buy
+            else {}
+        )
 
         orders = []
         for order_data in orders_data:
@@ -699,6 +710,17 @@ class TradeQueryOperations:
             order_dict["commission"] = order_dict.get("commission") or 0.0
             order_dict["transfer_fee"] = order_dict.get("transfer_fee") or 0.0
             order_dict["tax"] = order_dict.get("tax") or 0.0
+            order_dict["remaining_quantity"] = None
+            order_dict["remaining_cost"] = None
+            if (
+                order_dict.get("side") == "BUY"
+                and int(order_dict.get("status") or 0) == 1
+            ):
+                lot = buy_lots.get(order_dict.get("order_id"))
+                if lot is not None:
+                    remaining_quantity = max(float(lot.remain_vol), 0.0)
+                    order_dict["remaining_quantity"] = remaining_quantity
+                    order_dict["remaining_cost"] = remaining_quantity * float(lot.unit_cost)
             orders.append(order_dict)
 
         total_pages = (total_count + page_size - 1) // page_size if total_count else 0
