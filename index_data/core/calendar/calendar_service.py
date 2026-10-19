@@ -57,6 +57,9 @@ class CalendarService:
             current_date=current_date,
             required_end=required_end,
         )
+        # 每日同步的硬要求是覆盖当前日期（或显式 required_end）；
+        # 未来 90 天只作为年度维护预警，不阻断每日任务。
+        warning_end = self._warning_end(current_date)
         if provider_end < minimum_end:
             raise CalendarCoverageError(
                 f"exchange-calendars default_end {provider_end} "
@@ -79,17 +82,37 @@ class CalendarService:
             )
 
         coverage_end = self._minimum_exchange_coverage_end(validation)
-        if self._is_coverage_insufficient(coverage_end, current_date):
+        if self._is_coverage_insufficient(coverage_end, minimum_end):
             raise CalendarCoverageError(
                 f"trade_calendar_exchange coverage_end {coverage_end} "
-                f"is insufficient for current date {current_date}"
+                f"is insufficient for required end {minimum_end}"
+            )
+
+        coverage_warning = self._has_coverage_warning(
+            provider_end=provider_end,
+            coverage_end=coverage_end,
+            warning_end=warning_end,
+        )
+        if coverage_warning:
+            logger.warning(
+                "[TRADE_CALENDAR] coverage warning: current_date=%s "
+                "provider_default_end=%s coverage_end=%s warning_end=%s "
+                "days_remaining=%s; daily sync may continue, annual calendar "
+                "maintenance is required before coverage expires",
+                current_date,
+                provider_end,
+                coverage_end,
+                warning_end,
+                self._days_until(provider_end, current_date),
             )
 
         return {
             "exchange_calendars_version": self.provider.library_version(),
             "provider_default_end": provider_end,
             "required_end": minimum_end,
+            "warning_end": warning_end,
             "coverage_end": coverage_end,
+            "coverage_warning": coverage_warning,
             "validation": validation,
         }
 
@@ -102,7 +125,6 @@ class CalendarService:
             required_end=required_end,
             current_date=current_date,
         )
-        current_date = current_date or get_current_date()
         sh_open_dates = self.dao.get_open_dates(LEGACY_CALENDAR_EXCHANGE)
         if not sh_open_dates:
             raise CalendarCoverageError("SH open-date projection is empty")
@@ -118,13 +140,9 @@ class CalendarService:
                 "legacy trade_calendar does not match SH projection"
             )
 
+        # 旧表只保存开市日，最后开市日天然可能早于当前日期（周末/休市）；
+        # 安全性由“自然日历覆盖当前日期 + 旧表与 SH 投影完全一致”共同保证。
         legacy_end = validation["legacy_end"]
-        if self._is_coverage_insufficient(legacy_end, current_date):
-            raise CalendarCoverageError(
-                f"legacy trade_calendar coverage_end {legacy_end} "
-                f"is insufficient for current date {current_date}"
-            )
-
         logger.info(
             "[TRADE_CALENDAR] legacy trade_calendar synced changed=%s "
             "rows=%s coverage_end=%s",
@@ -169,7 +187,8 @@ class CalendarService:
     def calendar_status(self, current_date: str | None = None) -> dict:
         current_date = current_date or get_current_date()
         provider_end = self.provider.default_end()
-        minimum_end = self._minimum_required_end(current_date)
+        required_end = self._minimum_required_end(current_date)
+        warning_end = self._warning_end(current_date)
         validation = self.dao.validate_exchange_calendar_integrity(
             EXCHANGE_START_DATES,
         )
@@ -177,18 +196,24 @@ class CalendarService:
         exchange_end = self._minimum_exchange_coverage_end(validation)
         legacy_end = legacy_validation["legacy_end"]
         hard_failure = (
-            provider_end < minimum_end
+            provider_end < required_end
             or not validation["valid"]
-            or self._is_coverage_insufficient(exchange_end, current_date)
-            or self._is_coverage_insufficient(legacy_end, current_date)
+            or self._is_coverage_insufficient(exchange_end, required_end)
             or legacy_validation["difference_count"] > 0
+        )
+        coverage_warning = not hard_failure and self._has_coverage_warning(
+            provider_end=provider_end,
+            coverage_end=exchange_end,
+            warning_end=warning_end,
         )
 
         return {
             "exchange_calendars_version": self.provider.library_version(),
             "provider_default_end": provider_end,
             "current_date": current_date,
-            "required_end": minimum_end,
+            "required_end": required_end,
+            "warning_end": warning_end,
+            "coverage_warning": coverage_warning,
             "exchange_coverage": validation["coverage"],
             "exchange_issues": validation["issues"],
             "legacy_projection": legacy_validation,
@@ -208,6 +233,13 @@ class CalendarService:
         required_end: str,
         current_date: str | None = None,
     ) -> dict:
+        current_date = current_date or get_current_date()
+        # 年度刷新只能向前扩展；required_end 早于当前日期不构成有效刷新。
+        if required_end < current_date:
+            raise CalendarCoverageError(
+                f"annual refresh required_end {required_end} "
+                f"is before current date {current_date}"
+            )
         provider_end = self.provider.default_end()
         if provider_end < required_end:
             raise CalendarCoverageError(
@@ -290,13 +322,16 @@ class CalendarService:
         current_date: str,
         required_end: str | None = None,
     ) -> str:
-        threshold_end = (
+        # 显式 required_end 只能抬高硬要求，不能把当前日期的安全要求降得更低。
+        if required_end and required_end > current_date:
+            return required_end
+        return current_date
+
+    def _warning_end(self, current_date: str) -> str:
+        return (
             self._parse_date(current_date)
             + timedelta(days=self.coverage_threshold_days)
         ).strftime("%Y-%m-%d")
-        if required_end and required_end > threshold_end:
-            return required_end
-        return threshold_end
 
     @staticmethod
     def _minimum_exchange_coverage_end(validation: dict) -> str | None:
@@ -307,15 +342,21 @@ class CalendarService:
         ]
         return min(coverage_ends) if coverage_ends else None
 
+    @staticmethod
     def _is_coverage_insufficient(
-        self,
         coverage_end: str | None,
-        current_date: str,
+        required_end: str,
     ) -> bool:
-        return (
-            coverage_end is None
-            or self._days_until(coverage_end, current_date)
-            < self.coverage_threshold_days
+        return coverage_end is None or coverage_end < required_end
+
+    @staticmethod
+    def _has_coverage_warning(
+        provider_end: str,
+        coverage_end: str | None,
+        warning_end: str,
+    ) -> bool:
+        return provider_end < warning_end or (
+            coverage_end is not None and coverage_end < warning_end
         )
 
     @staticmethod
