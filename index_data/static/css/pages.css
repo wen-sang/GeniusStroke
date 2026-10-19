@@ -783,12 +783,17 @@
 .performance-period-btn {
     min-height: 32px;
     padding: 4px 14px;
-    border: 1px solid var(--primary, #2563eb);
-    border-radius: var(--radius-md);
-    background: var(--primary, #2563eb);
+    border: 1px solid var(--ink);  /* v3.2: --primary→--ink，与页面实心按钮统一 */
+    border-radius: var(--radius-sm);  /* v3.2: 12→8px */
+    background: var(--ink);
     color: #fff;
     font-size: 13px;
     cursor: pointer;
+}
+
+.performance-period-btn:not(.performance-period-btn-ghost):hover {
+    background: var(--ink-hover);
+    border-color: var(--ink-hover);
 }
 
 .performance-period-btn-ghost {
@@ -887,25 +892,6 @@
     margin: 0;
 }
 
-.market-manage-link {
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    padding: 6px 0;
-}
-
-.market-manage-link:hover {
-    color: var(--text-primary);
-}
-
-.market-manage-link:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-}
-
 .market-table-wrapper {
     margin-top: 20px;
     border: none;
@@ -977,59 +963,10 @@
     box-shadow: none !important;
 }
 
-.market-table-toolbar {
-    min-height: 44px;
-    padding: 0 20px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-}
-
 /* 外观由 components.css 的 .sub-tabs 药丸体系接管，此处只保留布局 */
 .market-view-switcher {
     display: inline-flex;
     align-items: center;
-}
-
-.mvs-btn {
-    height: 30px;
-    padding: 0 14px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-secondary);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-    white-space: nowrap;
-    line-height: 1;
-}
-
-.mvs-btn + .mvs-btn {
-    border-left: 1px solid var(--border);
-}
-
-.mvs-btn.hidden {
-    display: none;
-}
-
-.mvs-btn:hover:not(.active) {
-    background: var(--bg-hover);
-    color: var(--text-primary);
-}
-
-.mvs-btn.active {
-    background: var(--ink);
-    color: #FFFFFF;
-    font-weight: 600;
-    cursor: default;
-    pointer-events: none;
-}
-
-.mvs-btn:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: -2px;
 }
 
 #market-panel-market .data-table th,
@@ -1073,13 +1010,6 @@
 
 .form-error.hidden {
     display: none;
-}
-
-.form-hint {
-    display: block;
-    margin-top: 6px;
-    color: var(--text-tertiary);
-    font-size: 12px;
 }
 
 .am-modal-box {
@@ -1453,6 +1383,25 @@
     box-shadow: 0 0 0 3px rgba(43, 122, 120, 0.1);
 }
 
+/* v3.2: 输入框悬停、错误、禁用三态（§12.3） */
+.form-input:hover:not(:disabled):not(:focus):not(.has-error),
+.form-select:hover:not(:disabled):not(:focus):not(.has-error) {
+    border-color: var(--text-disabled);
+}
+
+.form-input.has-error,
+.form-select.has-error {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 3px rgba(220, 107, 111, 0.1);
+}
+
+.form-input:disabled,
+.form-select:disabled {
+    background: var(--bg-hover);
+    color: var(--text-secondary);
+    cursor: not-allowed;
+}
+
 .form-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1514,7 +1463,7 @@
 .modal-box .form-input,
 .modal-box .form-select,
 .modal-box .form-textarea {
-    border-radius: 4px;
+    border-radius: 4px;  /* 有意保留：对标 TV 弹窗内输入框（§12.3） */
 }
 .modal-box .btn {
     height: 34px;
@@ -1522,7 +1471,7 @@
     align-items: center;
     padding: 0 16px;
     font-size: 14px;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);  /* v3.2: 6px→token */
     line-height: normal;
 }
 
@@ -1538,7 +1487,7 @@
 .tv-side-toggle {
     display: flex;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-xs);  /* v3.2: 6px→token */
     overflow: hidden;
 }
 
@@ -1609,10 +1558,10 @@
 .trade-btn-save {
     flex: none !important;
     padding: 8px 24px;
-    background: var(--tv-text-strong);
-    border-color: var(--tv-text-strong);
+    background: var(--ink);  /* v3.2: --tv-text-strong→--ink */
+    border-color: var(--ink);
     color: #ffffff;
-    border-radius: 6px;
+    border-radius: var(--radius-xs);  /* v3.2: 6px→token */
 }
 
 .trade-btn-save:hover {
@@ -1630,203 +1579,8 @@
 /* ==================== /TradingView 风格交易弹窗 ==================== */
 .preview-panel {
     border: 1px solid var(--border-color);
-    border-radius: 14px;
-    background: var(--surface-soft, #f8fafc);
-    padding: 16px;
-}
-
-.preview-panel-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    margin-bottom: 12px;
-}
-
-.preview-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 16px;
-}
-
-.preview-kv {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 13px;
-}
-
-.preview-kv-label {
-    color: var(--text-secondary);
-}
-
-    font-size: 14px;
-    color: var(--text-primary);
-    min-height: 60px;
-    resize: vertical;
-    font-family: inherit;
-}
-
-.form-textarea:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(43, 122, 120, 0.1);
-}
-
-.char-count {
-    text-align: right;
-    font-size: 12px;
-    color: var(--text-tertiary);
-    margin-top: var(--space-xs);
-}
-
-/* ── 侧边栏底部确认按?── */
-/* 买入状态（默认）：红色背景 */
-/* 卖出状态：JS 切换 .is-sell ?*/
-/* 加载?禁用 */
-/* ==================== 估值颜?==================== */
-.val-low {
-    color: var(--down-green);
-    font-weight: 600;
-}
-
-.val-high {
-    color: var(--up-red);
-    font-weight: 600;
-}
-
-.badge-success {
-    color: var(--down-green);
-    font-weight: 600;
-}
-
-.badge-error {
-    color: var(--up-red);
-    font-weight: 600;
-}
-
-
-/* TV Modal Refinements (v2.2) */
-.modal-box .form-input,
-.modal-box .form-select,
-.modal-box .form-textarea {
-    border-radius: 4px;
-}
-.modal-box .btn {
-    height: 34px;
-    display: inline-flex;
-    align-items: center;
-    padding: 0 16px;
-    font-size: 14px;
-    border-radius: 6px;
-    line-height: normal;
-}
-
-/* ==================== TradingView 风格交易弹窗 ==================== */
-
-/* 交易弹窗 - 固定宽度 480px */
-.trade-modal-box {
-    width: 480px;
-    border-radius: 12px;
-}
-
-/* 一边切换按钮组 */
-.tv-side-toggle {
-    display: flex;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    overflow: hidden;
-}
-
-.tv-side-btn {
-    flex: 1;
-    padding: 10px 0;
-    border: none;
-    background: transparent;
-    font-size: 16px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-align: center;
-    line-height: 1.4;
-}
-
-/* 卖出按钮 - 红色?*/
-.tv-side-btn.sell {
-    color: #f23645;
-}
-
-.tv-side-btn.sell.active {
-    background: #ffebec;
-    color: #f23645;
-}
-
-/* 买入按钮 - 蓝色 */
-.tv-side-btn.buy {
-    color: #2962ff;
-}
-
-.tv-side-btn.buy.active {
-    background: #e3effd;
-    color: #2962ff;
-}
-
-.tv-side-btn:hover:not(.active) {
-    background: var(--bg-hover);
-}
-
-/* 标签与字符计数同?*/
-.tv-label-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 8px;
-}
-
-/* 交易弹窗底部按钮 - 右对?*/
-.trade-modal-footer {
-    justify-content: flex-end;
-}
-
-.trade-modal-footer .modal-btn-cancel {
-    flex: none;
-    padding: 8px 16px;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-}
-
-.trade-modal-footer .modal-btn-cancel:hover {
-    color: var(--text-primary);
-    background: transparent;
-}
-
-/* 保存按钮 - TradingView 黑色风格 */
-.trade-btn-save {
-    flex: none !important;
-    padding: 8px 24px;
-    background: var(--tv-text-strong);
-    border-color: var(--tv-text-strong);
-    color: #ffffff;
-    border-radius: 6px;
-}
-
-.trade-btn-save:hover {
-    background: var(--ink-hover);
-    border-color: var(--ink-hover);
-}
-
-.trade-btn-save:disabled {
-    background: #d1d4dc;
-    border-color: #d1d4dc;
-    color: #ffffff;
-    cursor: not-allowed;
-}
-
-/* ==================== /TradingView 风格交易弹窗 ==================== */
-.preview-panel {
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    background: var(--surface-soft, #f8fafc);
+    border-radius: var(--radius-md);  /* v3.2: 14→12px */
+    background: var(--bg-hover);  /* v3.2: 原 --surface-soft 未定义 */
     padding: 16px;
 }
 
@@ -1862,7 +1616,7 @@
 .preview-warnings {
     margin-top: 12px;
     padding-left: 18px;
-    color: var(--warning-color, #b45309);
+    color: var(--color-warning-text);  /* v3.2: 原 --warning-color 未定义 */
     font-size: 12px;
 }
 
@@ -1935,7 +1689,7 @@
 /* 管理档案按钮现代升级 - 与 sub-tab-item 药丸高度、字号、边框完全平齐对齐 */
 .market-manage-link {
     height: 28px !important;
-    border-radius: 14px !important;
+    border-radius: var(--radius-full) !important; /* v3.2: 14px→token，高 28px 下外观不变 */
     padding: 0 11px !important;
     background: transparent !important;
     border: 0.8px solid var(--surface-muted) !important;
@@ -2078,11 +1832,6 @@
     transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important; /* 丝滑渐变 */
 }
 
-/* 黑色/夜间模式下的自适应毛玻璃背景 */
-body.dark-mode .am-loading-overlay {
-    background: rgba(30, 41, 59, 0.75) !important;
-}
-
 .am-loading-overlay.active {
     opacity: 1 !important;
     pointer-events: auto !important;
@@ -2158,12 +1907,6 @@ body.dark-mode .am-loading-overlay {
 
 #assetManagerModal .list-pagination-loading.hidden {
     display: none !important; /* 强力隐藏，避免数据加载到底部时转圈动效依然显示的 Bug */
-}
-
-body.dark-mode #assetManagerModal .list-pagination-loading:not(.hidden) {
-    background: rgba(30, 41, 59, 0.9) !important;
-    border-color: rgba(255, 255, 255, 0.08) !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
 }
 
 #assetManagerModal .list-pagination-loading::before {

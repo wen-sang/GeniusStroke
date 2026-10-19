@@ -158,7 +158,6 @@ function initPerformancePeriodView() {
                 item.classList.toggle('active', active);
                 item.setAttribute('aria-selected', active ? 'true' : 'false');
             });
-            if (typeof syncCapsuleSlider === 'function') syncCapsuleSlider(switcher);
             togglePerformancePeriodRange();
             loadPerformancePeriods(null);
         });

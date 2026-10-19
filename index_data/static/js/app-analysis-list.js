@@ -1,35 +1,6 @@
 // app-analysis-list.js
 // 行情 Tab 三视图（行情/技术/基本面）列表加载、品牌切换与排序
 
-function syncCapsuleSlider(switcherEl) {
-    if (!switcherEl) return;
-    let slider = switcherEl.querySelector('.gs-capsule-slider');
-    if (!slider) {
-        slider = document.createElement('div');
-        slider.className = 'gs-capsule-slider';
-        switcherEl.prepend(slider);
-    }
-    
-    // 支持全站一致性 components.css .sub-tabs 或 pages.css .gs-capsule-switcher
-    const activeItem = switcherEl.querySelector('.gs-capsule-item.active, .sub-tab-item.active');
-    if (!activeItem) {
-        slider.style.width = '0px';
-        return;
-    }
-    
-    const isSubTab = switcherEl.classList.contains('sub-tabs');
-    const x = isSubTab ? activeItem.offsetLeft : (activeItem.offsetLeft - 4); // 二级 Tab 呼吸下划线不偏置 4px
-    const w = activeItem.offsetWidth;
-    
-    slider.style.transform = `translate3d(${x}px, 0, 0)`;
-    slider.style.width = `${w}px`;
-}
-
-// 窗口尺寸变化自适应
-window.addEventListener('resize', () => {
-    document.querySelectorAll('.gs-capsule-switcher, .sub-tabs').forEach(syncCapsuleSlider);
-});
-
 const marketState = {
     currentBrand: 'trading',
     currentView: 'market',
@@ -66,9 +37,6 @@ function switchMarketBrand(brand) {
         tab.classList.toggle('active', isTarget);
         tab.setAttribute('aria-selected', isTarget ? 'true' : 'false');
     });
-    
-    // 同步左轨胶囊滑块
-    syncCapsuleSlider(document.getElementById('marketBrandTabs'));
 
     const fundamentalButton = document.getElementById('mvsButtonFundamental');
     if (fundamentalButton) {
@@ -78,11 +46,6 @@ function switchMarketBrand(brand) {
     if (brand === 'trading' && marketState.currentView === 'fundamental') {
         marketState.currentView = 'market';
     }
-
-    // 基本面按钮隐藏状态变化会导致右轨宽度变化，因此在此也同步一次右轨胶囊
-    setTimeout(() => {
-        syncCapsuleSlider(document.getElementById('marketViewSwitcher'));
-    }, 50);
 
     switchMarketView(marketState.currentView, createCurrentContentLoadContext('analysis'), false);
 }
@@ -109,9 +72,6 @@ function switchMarketView(view, loadContext = null, append = false) {
         btn.classList.toggle('active', isTarget);
         btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
     });
-    
-    // 同步右轨胶囊滑块
-    syncCapsuleSlider(document.getElementById('marketViewSwitcher'));
 
     const panels = {
         market: document.getElementById('market-panel-market'),
@@ -187,7 +147,7 @@ async function loadMarketRows(loadContext = null, append = false) {
         <tr>
             <td>${escapeHtml(item.trade_date)}</td>
             <td class="stock-code center">${escapeHtml(item.code)}</td>
-            <td class="stock-name center">${escapeHtml(item.name)}</td>
+            <td class="stock-name center cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
             <td class="number">${formatNumber(item.close)}</td>
             <td class="number ${getColorClass(item.return_22d)}">${formatPercent(item.return_22d)}</td>
             <td class="number ${getColorClass(item.return_60d)}">${formatPercent(item.return_60d)}</td>
@@ -264,7 +224,7 @@ async function loadTechnicalRows(loadContext = null, append = false) {
         <tr>
             <td>${escapeHtml(item.trade_date)}</td>
             <td class="stock-code center">${escapeHtml(item.code)}</td>
-            <td class="stock-name center">${escapeHtml(item.name)}</td>
+            <td class="stock-name center cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
             <td class="number">${formatNumber(item.close)}</td>
             <td class="number">${formatNumber(item.ma5)}</td>
             <td class="number">${formatNumber(item.ma10)}</td>
@@ -335,7 +295,7 @@ async function loadFundamentalRows(loadContext = null, append = false) {
         <tr>
             <td>${escapeHtml(item.trade_date)}</td>
             <td class="stock-code center">${escapeHtml(item.code)}</td>
-            <td class="stock-name center">${escapeHtml(item.name)}</td>
+            <td class="stock-name center cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
             <td class="number ${peClass}">${formatNumber(item.pe_ttm)}</td>
             <td class="number">${formatNumber(item.pb)}</td>
             <td class="number ${posClass}">${formatPercent(item.pe_pos_5y)}</td>

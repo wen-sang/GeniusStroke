@@ -108,6 +108,10 @@
     font-weight: 500;
 }
 
+.account-switcher-check {
+    color: var(--primary); /* v3.2: 勾选图标原硬编码 #2962FF */
+}
+
 .action-create {
     justify-content: space-between;
 }
@@ -177,7 +181,7 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
     background: #FFFFFF;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow-modal); /* v3.2: 原 0 4px 12px rgba(0,0,0,0.15) */
     z-index: 50;
     display: flex;
     flex-direction: column;
@@ -319,7 +323,7 @@
     color: var(--ink); /* 100% 物理文字色 */
     background-color: var(--surface-muted); /* 100% 物理背景色 */
     border: 0.8px solid var(--surface-muted); /* 100% 物理同色微型抗锯齿边框 */
-    border-radius: 14px; /* 100% 完美椭圆药丸 */
+    border-radius: var(--radius-full); /* v3.2: 14px→token，高 28px 下外观不变 */
     cursor: pointer;
     position: relative;
     z-index: 2;
@@ -345,11 +349,6 @@
     background-color: var(--ink-soft);
     border-color: var(--ink-soft);
     color: #ffffff;
-}
-
-/* JS 会向 .sub-tabs 注入 .gs-capsule-slider 滑块元素，药丸样式下不展示，需保持隐藏 */
-.sub-tabs .gs-capsule-slider {
-    display: none;
 }
 
 /* 键盘焦点样式 */
@@ -398,7 +397,7 @@
     transition: background-color 0.15s ease;
 }
 .data-table tbody tr:hover {
-    background-color: #f8f9fa; /* 仅作为悬停标识 */
+    background-color: var(--bg-hover); /* v3.2: #f8f9fa→token */
 }
 .data-table tbody tr.active-row {
     position: relative;
@@ -409,7 +408,7 @@
     position: absolute;
     inset: 0;
     border: 1.6px solid var(--ink-soft);
-    border-radius: 10px;
+    border-radius: var(--radius-md); /* v3.2: 10→12px */
     pointer-events: none;
     z-index: 2;
 }
@@ -440,7 +439,7 @@
 
 .timestamp-time {
     font-size: 12px;
-    color: var(--text-muted);
+    color: var(--text-tertiary);  /* v3.2: 原 --text-muted 未定义 */
 }
 
 /* 特定表格表头和单元格统一对齐 */
@@ -552,7 +551,7 @@
     width: 100%;
     min-height: 54px;
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-lg); /* v3.2: 16px→token */
     background: var(--bg-card);
     color: var(--ink-deep);
     font-size: 15px;
@@ -690,7 +689,7 @@
     border: 0;
     border-radius: var(--radius-sm);
     background: var(--surface-subtle);
-    color: #3B3B3B;
+    color: var(--ink-soft); /* v3.2: #3B3B3B→token */
     font-size: 22px;
     line-height: 1;
     cursor: pointer;
@@ -701,7 +700,7 @@
 }
 
 .row-action-trigger:hover {
-    background: #E5E7EB;
+    background: var(--border); /* v3.2: #E5E7EB→token */
 }
 
 .row-action-trigger:active {
@@ -733,7 +732,7 @@
     gap: 14px;
     padding: 10px 8px;
     font-size: 16px;
-    color: #2F2F2F;
+    color: var(--ink-soft); /* v3.2: #2F2F2F→token */
     cursor: pointer;
     text-align: left;
     border-radius: var(--radius-sm);
@@ -869,25 +868,6 @@
     color: #FFFFFF;
 }
 
-/* ==================== 全局遮罩 ==================== */
-.global-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 999;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-}
-
-.global-overlay.active {
-    opacity: 1;
-    pointer-events: auto;
-}
-
 /* ==================== 弹窗系统 ==================== */
 
 /* 遮罩层 */
@@ -1005,7 +985,7 @@
     font-size: 14px;
     white-space: nowrap;
     font-weight: 500;
-    border-radius: 6px;
+    border-radius: var(--radius-xs); /* v3.2: 6px→token */
     cursor: pointer;
     transition: all 0.2s ease;
     text-align: center;
@@ -1022,8 +1002,8 @@
 }
 
 .modal-btn-confirm {
-    background: var(--tv-text-strong);
-    border: 1px solid var(--tv-text-strong);
+    background: var(--ink); /* v3.2: --tv-text-strong→--ink，与页面实心按钮统一 */
+    border: 1px solid var(--ink);
     color: #FFFFFF;
 }
 
@@ -1039,8 +1019,8 @@
 }
 
 .modal-btn-danger {
-    background: var(--tv-text-strong);
-    border: 1px solid var(--tv-text-strong);
+    background: var(--ink); /* v3.2: --tv-text-strong→--ink */
+    border: 1px solid var(--ink);
     color: #FFFFFF;
 }
 
@@ -1230,215 +1210,3 @@
 }
 
 /* ==================== /Toast ==================== */
-
-.catalog-search-section {
-    position: relative;
-    padding: 16px;
-    background: var(--bg-hover);
-    border-radius: var(--radius-sm);
-}
-
-.catalog-search-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 10px;
-}
-
-.catalog-search-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.catalog-sync-status {
-    font-size: 12px;
-    color: var(--text-tertiary);
-}
-
-.catalog-source-toggle {
-    display: inline-flex;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    overflow: hidden;
-}
-
-.catalog-source-option {
-    padding: 6px 16px;
-    font-size: 13px;
-    font-weight: 600;
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.catalog-source-option:hover:not(.active) {
-    background: var(--bg-hover);
-}
-
-.catalog-source-option.active {
-    background: var(--primary);
-    color: #FFFFFF;
-}
-
-.catalog-search-input-wrap {
-    position: relative;
-    margin-top: 12px;
-}
-
-.catalog-search-icon {
-    position: absolute;
-    left: 12px;
-    top: 50%;
-    width: 16px;
-    height: 16px;
-    color: var(--text-tertiary);
-    transform: translateY(-50%);
-    pointer-events: none;
-}
-
-.catalog-search-input {
-    padding-left: 36px;
-}
-
-.catalog-search-results {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(100% + 4px);
-    max-height: 240px;
-    overflow-y: auto;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-md);
-    z-index: 20;
-}
-
-.catalog-result-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-    cursor: pointer;
-    transition: background 0.15s ease;
-}
-
-.catalog-result-item:last-child {
-    border-bottom: none;
-}
-
-.catalog-result-item:hover {
-    background: var(--bg-hover);
-}
-
-.catalog-result-main {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.catalog-result-sub {
-    margin-top: 2px;
-    font-size: 12px;
-    color: var(--text-tertiary);
-}
-
-.catalog-result-item.is-added {
-    cursor: not-allowed;
-}
-
-.catalog-result-item.is-added:hover {
-    background: transparent;
-}
-
-.catalog-result-item.is-added .catalog-result-main,
-.catalog-result-item.is-added .catalog-result-sub {
-    color: var(--text-disabled);
-}
-
-.catalog-result-badge {
-    flex: 0 0 auto;
-    padding: 2px 8px;
-    border-radius: 4px;
-    background: rgba(245, 158, 11, 0.12);
-    color: var(--color-warning);
-    font-size: 11px;
-}
-
-.catalog-search-results-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 12px;
-    border-top: 1px solid var(--border);
-}
-
-.catalog-results-count {
-    font-size: 12px;
-    color: var(--text-tertiary);
-}
-
-.catalog-results-more {
-    border: none;
-    background: transparent;
-    color: var(--primary);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.catalog-results-more:hover {
-    color: var(--primary-hover);
-}
-
-.catalog-search-state {
-    padding: 24px;
-    text-align: center;
-    font-size: 13px;
-    color: var(--text-tertiary);
-}
-
-.catalog-search-state .loading-spinner {
-    width: 20px;
-    height: 20px;
-    margin: 0 auto 8px;
-}
-
-.catalog-search-state-error {
-    color: var(--color-danger);
-    background: rgba(220, 107, 111, 0.06);
-}
-
-.catalog-search-hint {
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--text-tertiary);
-}
-
-.catalog-info-banner {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    background: rgba(59, 130, 246, 0.08);
-    color: var(--color-info);
-    font-size: 12px;
-}
-
-.catalog-info-banner.hidden {
-    display: none;
-}
-
-.catalog-form-divider {
-    height: 1px;
-    margin: 16px 0 4px;
-    background: var(--border);
-}

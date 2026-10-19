@@ -69,6 +69,24 @@ function releaseModalFocus() {
     }
 }
 
+// 全局弹窗滚动锁定器：由下方 Observer 统一调用，任一弹窗打开即锁定，全部关闭才解锁
+const ModalScrollController = {
+    lock() {
+        document.body.classList.add('modal-open');
+    },
+    unlock() {
+        document.body.classList.remove('modal-open');
+    }
+};
+
+function syncModalScrollLock() {
+    if (document.querySelector('.modal-overlay.active')) {
+        ModalScrollController.lock();
+    } else {
+        ModalScrollController.unlock();
+    }
+}
+
 function initModalFocusManagement() {
     document.addEventListener('keydown', handleModalFocusTrapKeydown);
     const observer = new MutationObserver((mutations) => {
@@ -81,6 +99,7 @@ function initModalFocusManagement() {
                 releaseModalFocus();
             }
         });
+        syncModalScrollLock();
     });
     document.querySelectorAll('.modal-overlay').forEach((overlay) => {
         observer.observe(overlay, { attributes: true, attributeFilter: ['class'] });
@@ -88,41 +107,6 @@ function initModalFocusManagement() {
 }
 
 document.addEventListener('DOMContentLoaded', initModalFocusManagement);
-
-function showGlobalOverlay(onCloseCallback) {
-    const overlay = document.getElementById('globalOverlay');
-    if (!overlay) return;
-
-    overlay.classList.remove('hidden');
-    // 强制回流以确保动画生效
-    void overlay.offsetWidth;
-    overlay.classList.add('active');
-    document.body.style.overflow = 'hidden';
-
-    overlay.onclick = function (e) {
-        if (e.target === overlay) {
-            // 点击外部同样隐藏，不过如果有传入外部回调，先调回调
-            if (onCloseCallback) onCloseCallback();
-        }
-    };
-}
-
-function hideGlobalOverlay() {
-    const overlay = document.getElementById('globalOverlay');
-    if (!overlay) return;
-
-    overlay.classList.remove('active');
-    document.body.style.overflow = '';
-
-    // 对应 CSS 中 0.3s 的 transition 动画
-    setTimeout(() => {
-        if (!overlay.classList.contains('active')) {
-            overlay.classList.add('hidden');
-        }
-    }, 300);
-
-    overlay.onclick = null;
-}
 
 function showToast(type, message) {
     const container = document.getElementById('toastContainer');
@@ -223,7 +207,6 @@ function openConfirmModal(targetText, onConfirm, successMessage = '已删除') {
 
     // 显示
     modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
     // 焦点移到取消按钮（更安全，防止 Enter 键误确认）
     setTimeout(() => cancelBtn.focus(), 50);
 }
@@ -231,7 +214,6 @@ function openConfirmModal(targetText, onConfirm, successMessage = '已删除') {
 function closeConfirmModal() {
     const modal = document.getElementById('confirmModal');
     modal.classList.remove('active');
-    document.body.style.overflow = '';
 }
 
 // 加载弹窗
@@ -241,7 +223,6 @@ function showLoadingModal(text = '处理中，请稍候...') {
     const modal = document.getElementById('loadingModal');
     document.getElementById('loadingText').textContent = text;
     modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
 
     // 超时保护：15s 自动关闭
     loadingTimer = setTimeout(() => {
@@ -254,7 +235,6 @@ function hideLoadingModal() {
     if (loadingTimer) { clearTimeout(loadingTimer); loadingTimer = null; }
     const modal = document.getElementById('loadingModal');
     modal.classList.remove('active');
-    document.body.style.overflow = '';
 }
 
 // 表单校验辅助
@@ -317,6 +297,20 @@ document.addEventListener('keydown', e => {
         if (txModal && txModal.classList.contains('active')) {
             closeTransactionEditModal();
             return;
+        }
+        const escClosableModals = [
+            ['stockCorporateActionModal', closeStockCorporateActionModal],
+            ['depositModal', closeDepositModal],
+            ['withdrawModal', closeWithdrawModal],
+            ['dividendTaxModal', closeDividendTaxModal],
+            ['cashAdjustModal', closeCashAdjustModal]
+        ];
+        for (const [modalId, closeModal] of escClosableModals) {
+            const modal = document.getElementById(modalId);
+            if (modal && modal.classList.contains('active')) {
+                closeModal();
+                return;
+            }
         }
         const tradeModal = document.getElementById('tradeModal');
         if (tradeModal && tradeModal.classList.contains('active')) {

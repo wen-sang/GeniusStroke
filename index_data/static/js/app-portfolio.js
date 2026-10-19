@@ -41,7 +41,7 @@ async function loadPositions(loadContext = null, append = false) {
     const rowsHtml = positions.map(p => `
         <tr data-code="${escapeHtmlAttr(p.asset_code)}" data-asset-type="${escapeHtmlAttr(p.asset_type || '')}" data-vol="${escapeHtmlAttr(p.total_volume)}" data-cost="${escapeHtmlAttr(p.cost_amount || 0)}" data-realized="${escapeHtmlAttr(p.realized_pnl || 0)}">
             <td class="stock-code">${escapeHtml(p.asset_code)}</td>
-            <td class="stock-name center">${escapeHtml(p.asset_name)}</td>
+            <td class="stock-name center cell-name" title="${escapeHtmlAttr(p.asset_name)}">${escapeHtml(p.asset_name)}</td>
             <td class="price number" style="font-weight:bold;">${formatNumber(p.current_price, 3)}</td>
             <td class="change number">--</td>
             <td class="market-value number">${formatCurrency(p.market_value)}</td>

@@ -1,16 +1,6 @@
 // app-asset-manager.js
 // 资产管理弹窗：列表/表单双视图、目录检索 Popover、脏检查与离开确认
 
-// 全局弹窗滚动锁定器
-const ModalScrollController = {
-    lock() {
-        document.body.classList.add('modal-open');
-    },
-    unlock() {
-        document.body.classList.remove('modal-open');
-    }
-};
-
 function handleAssetManagerModalKeydown(event) {
     if (event.key === 'Escape') {
         event.preventDefault();
@@ -192,9 +182,6 @@ function openAssetManagerModal() {
     assetManagerReturnFocusEl = document.activeElement || document.getElementById('openAssetManagerBtn');
     assetManagerState.currentTab = marketState.currentBrand === 'index' ? 'index' : 'others';
     
-    // 优雅锁定 body 背景滚动
-    ModalScrollController.lock();
-    
     const modal = document.getElementById('assetManagerModal');
     modal?.classList.add('active');
     
@@ -204,11 +191,6 @@ function openAssetManagerModal() {
     document.addEventListener('click', onDocumentClickForLookup);
     switchToListView();
     updateAssetManagerTabs();
-    
-    // 让弹窗内 Tab 立刻拥有漂移滑块
-    setTimeout(() => {
-        syncCapsuleSlider(document.getElementById('assetManagerSubTabs'));
-    }, 0);
     
     loadAssetManagerList();
     setTimeout(() => document.getElementById('assetManagerCloseX')?.focus(), 0);
@@ -224,9 +206,6 @@ function closeAssetManagerModal() {
         modal.removeEventListener('keydown', handleAssetManagerModalKeydown);
         modal.classList.remove('active');
     }
-    
-    // 恢复背景滚动
-    ModalScrollController.unlock();
     
     assetManagerState.pendingLeaveAction = null;
     assetManagerState.pendingLeaveTriggerEl = null;
@@ -249,9 +228,6 @@ function switchAssetManagerTab(tab) {
     if (scrollContainer) {
         scrollContainer.scrollTop = 0;
     }
-
-    // 同步弹窗内单轨滑块
-    syncCapsuleSlider(document.getElementById('assetManagerSubTabs'));
     
     loadAssetManagerList();
 }
@@ -316,7 +292,7 @@ function renderAssetManagerRows(items, append = false) {
         return `
         <tr>
             <td><span class="stock-code">${escapeHtml(item.asset_code)}</span></td>
-            <td><span class="stock-name">${escapeHtml(item.asset_name)}</span></td>
+            <td class="cell-name" title="${escapeHtmlAttr(item.asset_name)}"><span class="stock-name">${escapeHtml(item.asset_name)}</span></td>
             <td>${escapeHtml(item.asset_type)}</td>
             <td>${escapeHtml(sourceName)}</td>
             <td class="am-action-cell">

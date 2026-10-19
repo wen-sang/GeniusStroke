@@ -131,7 +131,7 @@ function buildAccountSwitcherItem(account) {
     if (account.account_id === state.currentAccount) {
         const checkIcon = document.createElement('span');
         checkIcon.className = 'account-switcher-check';
-        checkIcon.innerHTML = '<svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="#2962FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; opacity: 1;"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        checkIcon.innerHTML = '<svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; opacity: 1;"><polyline points="20 6 9 17 4 12"></polyline></svg>';
         button.appendChild(checkIcon);
     }
 

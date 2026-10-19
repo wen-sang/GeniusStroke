@@ -178,7 +178,7 @@ function getCorporateActionActionHtml(item) {
             actions.push(`<a href="javascript:void(0)" data-action="edit-stock-ca-bundle" data-bundle="${bundle}" style="color: var(--primary); text-decoration: none; font-size: 13px;">修改</a>`);
         }
         if (canCancel) {
-            actions.push(`<a href="javascript:void(0)" data-action="cancel-stock-ca-bundle" data-bundle="${bundle}" style="color: #b91c1c; text-decoration: none; font-size: 13px;">作废</a>`);
+            actions.push(`<a href="javascript:void(0)" data-action="cancel-stock-ca-bundle" data-bundle="${bundle}" style="color: var(--color-danger); text-decoration: none; font-size: 13px;">作废</a>`);
         }
         return actions.length ? actions.join('<span style="margin: 0 6px; color: var(--border-color);">/</span>') : '--';
     }
@@ -192,7 +192,7 @@ function getCorporateActionActionHtml(item) {
         actions.push(`<a href="javascript:void(0)" data-action="edit-ca" data-id="${item.row_id}" style="color: var(--primary); text-decoration: none; font-size: 13px;">修改</a>`);
     }
     if (canCancel) {
-        actions.push(`<a href="javascript:void(0)" data-action="cancel-ca" data-id="${item.row_id}" style="color: #b91c1c; text-decoration: none; font-size: 13px;">作废</a>`);
+        actions.push(`<a href="javascript:void(0)" data-action="cancel-ca" data-id="${item.row_id}" style="color: var(--color-danger); text-decoration: none; font-size: 13px;">作废</a>`);
     }
     return actions.join('<span style="margin: 0 6px; color: var(--border-color);">/</span>');
 }
@@ -383,7 +383,7 @@ async function loadTradeOrders(loadContext = null, append = false) {
         <tr data-order-id="${escapeHtmlAttr(String(item.row_id || ''))}">
             <td>${escapeHtml(item.biz_date || '--')}</td>
             <td class="stock-code">${escapeHtml(item.asset_code || '--')}</td>
-            <td class="stock-name">${escapeHtml(item.asset_name || '--')}</td>
+            <td class="stock-name cell-name" title="${escapeHtmlAttr(item.asset_name || '')}">${escapeHtml(item.asset_name || '--')}</td>
             <td class="${getTradeOrderTypeClass(item)}">${escapeHtml(item.display_type || '--')}</td>
             <td class="number">${escapeHtml(String(getTradeOrderPriceText(item)))}</td>
             <td class="number">${escapeHtml(String(getTradeOrderQuantityText(item)))}</td>
@@ -440,7 +440,7 @@ async function loadCorporateActionRows(loadContext = null, append = false) {
         <tr>
             <td>${escapeHtml(item.biz_date || '--')}</td>
             <td class="stock-code">${escapeHtml(item.asset_code || '--')}</td>
-            <td class="stock-name">${escapeHtml(item.asset_name || '--')}</td>
+            <td class="stock-name cell-name" title="${escapeHtmlAttr(item.asset_name || '')}">${escapeHtml(item.asset_name || '--')}</td>
             <td>${escapeHtml(item.display_type || '--')}</td>
             <td>${item.row_kind === 'stock_corporate_action_bundle' ? getStockBundleSummaryText(item) : getCorporateActionSummaryText(item)}</td>
             <td class="center">${getCorporateActionStatusChip(item.status || 'PENDING')}</td>

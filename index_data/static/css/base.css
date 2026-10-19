@@ -57,6 +57,7 @@
     /* ── 功能色 ── */
     --color-danger: #DC6B6F;
     --color-warning: #F59E0B;
+    --color-warning-text: #B45309;  /* v3.2: 警告文字专用，#F59E0B 作小字对比度不足 */
     --color-info: #3B82F6;
 
     /* ── 间距系统 ── */
@@ -69,6 +70,7 @@
     --space-3xl: 64px;
 
     /* ── 圆角 ── */
+    --radius-xs: 6px;    /* v3.2: 弹窗按钮族（取消/确认/危险/交易保存/买卖切换） */
     --radius-sm: 8px;    /* v2.3: 6→8 对标 TV 按钮/小控件 */
     --radius-md: 12px;   /* v2.3: 8→12 对标 TV 弹窗/下拉菜单 */
     --radius-lg: 16px;   /* v2.3: 12→16 保持层级递进 */
