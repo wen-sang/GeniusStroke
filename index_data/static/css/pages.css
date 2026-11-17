@@ -660,6 +660,252 @@
     letter-spacing: -0.5px;
 }
 
+/* ==================== 总览 Tab（v3.3 首页看板）==================== */
+/* 图表外观由 gs-charts.js 按 token 统一生成，这里只管卡片布局与状态（视觉规范 §8.3、§29） */
+.overview-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 24px;
+    margin-bottom: 32px;
+}
+
+.overview-card {
+    grid-column: span 12;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 20px 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.overview-card-trend {
+    grid-column: span 8;
+}
+
+.overview-card-performance {
+    grid-column: span 4;
+}
+
+.overview-card-header,
+.overview-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+}
+
+.overview-card-title {
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.overview-card-hint {
+    color: var(--text-tertiary);
+    font-size: 13px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 药丸放进卡片：去掉 .sub-tabs 默认上下边距，窄屏允许换行 */
+.overview-card .sub-tabs {
+    flex-wrap: wrap;
+    height: auto;
+    margin: 0;
+}
+
+/* z-index: 0 建立层叠上下文，把 ECharts 提示气泡（自带 z-index 9999999）关在卡片层级内，不盖过吸顶导航栏 */
+.overview-chart-wrap {
+    position: relative;
+    z-index: 0;
+}
+
+.overview-chart {
+    width: 100%;
+    height: 280px;
+}
+
+.overview-chart-bars {
+    height: 240px;
+}
+
+.overview-chart svg text {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 加载骨架 / 空态 / 失败提示：盖在图表区上，图表容器始终保留尺寸 */
+.overview-chart-status {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 22px;
+    text-align: center;
+}
+
+.overview-chart-status.is-loading {
+    align-items: flex-start;
+}
+
+.overview-chart-status.is-loading .skeleton-bar {
+    max-width: none;
+}
+
+.overview-chart-status.is-loading .skeleton-bar:nth-child(1) {
+    width: 100%;
+}
+
+.overview-chart-status.is-loading .skeleton-bar:nth-child(2) {
+    width: 80%;
+}
+
+.overview-chart-status.is-loading .skeleton-bar:nth-child(3) {
+    width: 60%;
+}
+
+.overview-trend-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.overview-trend-summary-value {
+    margin-left: 6px;
+    color: var(--text-tv);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 绩效速览指标块：标签在上、数值在下、左对齐（同顶部指标卡与绩效卡）；默认 2 列，769–1200px 通栏时 3 列 */
+.overview-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+}
+
+.overview-stat {
+    min-width: 0;
+}
+
+.overview-stat-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.overview-stat-value {
+    margin-top: 4px;
+    color: var(--text-primary);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 28px;
+    font-variant-numeric: tabular-nums;
+}
+
+.overview-stat-sub {
+    margin-top: 2px;
+    color: var(--text-tertiary);
+    font-size: 12px;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    white-space: pre-line; /* 回撤起止与修复日分两行 */
+}
+
+/* 气泡在不换行的标签里，需恢复换行，长说明才会在气泡宽度内折行 */
+.overview-stat-label .tooltip-bubble {
+    white-space: normal;
+}
+
+/* 偶数块（2 列时在右列）的问号气泡改为靠右展开，贴近卡片右缘时不撑出横向滚动 */
+.overview-stat:nth-child(even) .tooltip-bubble {
+    left: auto;
+    right: -6px;
+    transform: none;
+}
+
+.overview-card-note {
+    margin-top: 8px;
+    color: var(--color-warning-text);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.overview-card-footer {
+    margin-top: auto;
+    padding-top: 12px;
+}
+
+.overview-link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--primary);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.overview-link:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 1200px) {
+    .overview-card-trend,
+    .overview-card-performance {
+        grid-column: span 12;
+    }
+}
+
+/* 769–1200px 绩效速览卡通栏，指标块改 3 列（收益两项 + 回撤一行，波动、胜率、盈亏比一行） */
+@media (min-width: 769px) and (max-width: 1200px) {
+    .overview-stat-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px 24px;
+    }
+}
+
+@media (max-width: 768px) {
+    .overview-grid {
+        gap: 16px;
+    }
+
+    .overview-card {
+        padding: 16px;
+    }
+
+    .overview-chart {
+        height: 220px;
+    }
+
+    .overview-chart-bars {
+        height: 200px;
+    }
+}
+
 /* ==================== 绩效 Tab ==================== */
 .performance-header {
     display: flex;

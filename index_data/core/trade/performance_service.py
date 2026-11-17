@@ -5,7 +5,8 @@
 """
 from __future__ import annotations
 
-from datetime import datetime
+import calendar
+from datetime import date, datetime
 from math import isfinite, sqrt
 from statistics import pstdev
 from typing import Dict, List, Optional, Tuple
@@ -22,6 +23,10 @@ class AccountPerformanceService:
 
     # 周期桶内平仓卖单样本低于该值时，胜率/盈亏比不展示（小样本无统计意义）
     MIN_TRADE_QUALITY_SAMPLES = 10
+
+    # 收益走势区间：按最新数据日回推的自然月数；ytd、all 单独处理
+    SERIES_RANGES = ("1m", "3m", "6m", "ytd", "1y", "all")
+    SERIES_RANGE_MONTHS = {"1m": 1, "3m": 3, "6m": 6, "1y": 12}
 
     def get_account_performance(self, account_id: int) -> Dict:
         account = trade_dao.get_account(account_id)
@@ -171,6 +176,100 @@ class AccountPerformanceService:
             "start_date": start_date,
             "end_date": end_date,
             "items": items,
+        }
+
+    def get_performance_series(self, account_id: int, range_key: str) -> Dict:
+        """收益走势序列：当前有效净值段内，按区间逐日输出累计收益率、累计收益额和回撤。
+
+        口径与周期视图一致：收益率为区间内 daily_return_rate 连乘，收益额为区间内 daily_return
+        累加，回撤以区间前最后一个交易日（基准点）的净值为起点。基准点作为首点输出，三个值均为 0。
+        """
+        if range_key not in self.SERIES_RANGES:
+            raise ValidationError("range 必须是 1m/3m/6m/ytd/1y/all")
+        account = trade_dao.get_account(account_id)
+        if not account:
+            raise ValidationError("账户不存在")
+
+        history_rows = account_history_dao.get_complete_history(account_id)
+        segment_rows = self._current_segment_rows(history_rows)
+        if not segment_rows:
+            return {
+                "account_id": account_id,
+                "range": range_key,
+                "data_updated_to": None,
+                "start_date": None,
+                "end_date": None,
+                "points": [],
+            }
+
+        end_date = segment_rows[-1]["trade_date"]
+        cutoff_date = self._series_cutoff_date(end_date, range_key)
+        baseline_row = None
+        window_rows = segment_rows
+        if cutoff_date is not None:
+            # 段内行按交易日升序，基准点是 <= 基准日的最后一行；段比区间短时没有基准点
+            baseline_count = sum(1 for row in segment_rows if row["trade_date"] <= cutoff_date)
+            if baseline_count:
+                baseline_row = segment_rows[baseline_count - 1]
+                window_rows = segment_rows[baseline_count:]
+
+        points = self._build_series_points(baseline_row, window_rows)
+        return {
+            "account_id": account_id,
+            "range": range_key,
+            "data_updated_to": end_date,
+            "start_date": points[0]["trade_date"],
+            "end_date": end_date,
+            "points": points,
+        }
+
+    def _series_cutoff_date(self, end_date: str, range_key: str) -> Optional[str]:
+        """区间基准日：最新数据日回推 N 个自然月（目标月没有该日时取月末）；今年取上一年 12-31；全部没有基准日。"""
+        if range_key == "all":
+            return None
+        end = datetime.strptime(end_date, "%Y-%m-%d").date()
+        if range_key == "ytd":
+            return f"{end.year - 1}-12-31"
+        month_index = end.year * 12 + (end.month - 1) - self.SERIES_RANGE_MONTHS[range_key]
+        year, month = divmod(month_index, 12)
+        month += 1
+        day = min(end.day, calendar.monthrange(year, month)[1])
+        return date(year, month, day).isoformat()
+
+    def _build_series_points(self, baseline_row: Optional[Dict], window_rows: List[Dict]) -> List[Dict]:
+        points: List[Dict] = []
+        growth = 1.0
+        cum_pnl = 0.0
+        peak_value = None
+        if baseline_row is not None:
+            peak_value = self._to_optional_float(baseline_row.get("unit_net_value"))
+            points.append(self._series_point(baseline_row, 0.0, 0.0, 0.0))
+
+        for row in window_rows:
+            daily_return_rate = self._to_optional_float(row.get("daily_return_rate"))
+            if daily_return_rate is not None:
+                growth *= 1.0 + daily_return_rate
+            daily_return = self._to_optional_float(row.get("daily_return"))
+            if daily_return is not None:
+                cum_pnl += daily_return
+            unit_net_value = self._to_optional_float(row.get("unit_net_value"))
+            drawdown = 0.0
+            if unit_net_value is not None:
+                if peak_value is None or unit_net_value > peak_value:
+                    peak_value = unit_net_value
+                elif peak_value > 0:
+                    drawdown = unit_net_value / peak_value - 1.0
+            points.append(self._series_point(row, growth - 1.0, cum_pnl, drawdown))
+        return points
+
+    def _series_point(self, row: Dict, cum_return_rate: float, cum_pnl: float, drawdown: float) -> Dict:
+        return {
+            "trade_date": row["trade_date"],
+            "total_asset": self._to_optional_float(row.get("total_asset")),
+            "unit_net_value": self._to_optional_float(row.get("unit_net_value")),
+            "cum_return_rate": cum_return_rate,
+            "cum_pnl": cum_pnl,
+            "drawdown": drawdown,
         }
 
     def _group_rows_by_period(self, rows: List[Dict], granularity: str) -> List[Tuple[str, List[Dict]]]:

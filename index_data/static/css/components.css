@@ -297,6 +297,17 @@
     transition: none;
 }
 
+/* v3.3: 主 Tab 增至 5 个（新增总览），窄屏 32px 间距放不下会逐字换行；≤768px 间距 32→16px 且不换行 */
+@media (max-width: 768px) {
+    .main-tab-nav {
+        gap: var(--space-md);
+    }
+
+    .main-tab-item {
+        white-space: nowrap;
+    }
+}
+
 /* ==================== 二级Tab (TradingView Round Pill Style) ==================== */
 .sub-tabs {
     height: 28px;

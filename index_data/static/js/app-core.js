@@ -41,7 +41,7 @@ function initializeTradeDateDefault() {
 
 // 状态管理
 const state = {
-    currentTab: 'positions', // positions, transactions, analysis, performance
+    currentTab: 'overview', // overview, positions, transactions, analysis, performance
     currentAccount: null,
     currentAccountName: '',
     currentAccountSummary: null,
@@ -125,6 +125,7 @@ function loadCurrentTabData() {
     };
 
     const tab = state.currentTab;
+    if (tab === 'overview') loadOverview(loadContext);
     if (tab === 'positions') loadPositions(loadContext);
     if (tab === 'transactions') loadTransactions(loadContext);
     if (tab === 'analysis') loadAnalysis(loadContext);

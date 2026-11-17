@@ -431,12 +431,12 @@ function switchMainTab(tabName) {
 
 // ==================== Tab 状态与 URL hash 同步（深链） ====================
 
-const MAIN_TAB_NAMES = ['positions', 'transactions', 'analysis', 'performance'];
+const MAIN_TAB_NAMES = ['overview', 'positions', 'transactions', 'analysis', 'performance'];
 const TRANSACTION_SUB_TAB_NAMES = ['trade_orders', 'corporate_actions'];
 
 function parseTabHash() {
     const match = window.location.hash.match(/^#\/([a-z_]+)(?:\/([a-z_]+))?$/);
-    if (!match || !MAIN_TAB_NAMES.includes(match[1])) return { tab: 'positions', subTab: null };
+    if (!match || !MAIN_TAB_NAMES.includes(match[1])) return { tab: 'overview', subTab: null };
     const subTab = (match[1] === 'transactions' && TRANSACTION_SUB_TAB_NAMES.includes(match[2]))
         ? match[2]
         : null;

@@ -15,6 +15,7 @@ from api.routers.account_models import (
     AccountManageResponse,
     AccountPerformancePeriodsResponse,
     AccountPerformanceResponse,
+    AccountPerformanceSeriesResponse,
     AccountSummaryResponse,
     AdjustRequest,
     CashFlowCreateRequest,
@@ -116,6 +117,27 @@ async def get_account_performance_periods(
         )
     except Exception as exc:
         raise_internal_http_error("账户周期绩效查询失败 account_id=%s", "账户周期绩效查询失败", exc, account_id)
+
+
+@router.get("/performance/series", response_model=AccountPerformanceSeriesResponse)
+async def get_account_performance_series(
+    account_id: int = Query(1, description="账户ID"),
+    range_key: str = Query("all", alias="range", description="区间 1m/3m/6m/ytd/1y/all"),
+):
+    """首页收益走势：当前有效净值段内按区间逐日输出累计收益率、累计收益额和回撤。"""
+    try:
+        return AccountPerformanceSeriesResponse(
+            **account_performance_service.get_performance_series(account_id, range_key)
+        )
+    except ValidationError as exc:
+        raise_validation_http_error(
+            "账户收益走势查询校验失败 account_id=%s detail=%s",
+            exc,
+            account_id,
+            detail_to_status=resolve_account_validation_status,
+        )
+    except Exception as exc:
+        raise_internal_http_error("账户收益走势查询失败 account_id=%s", "账户收益走势查询失败", exc, account_id)
 
 
 @router.post("", response_model=AccountManageResponse)

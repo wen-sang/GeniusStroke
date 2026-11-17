@@ -103,6 +103,28 @@ class AccountPerformancePeriodsResponse(BaseModel):
     items: list[AccountPerformancePeriodItem] = Field(default_factory=list)
 
 
+class AccountPerformanceSeriesPoint(BaseModel):
+    """收益走势单点：相对区间基准点的累计值。"""
+
+    trade_date: str
+    total_asset: Optional[float] = None
+    unit_net_value: Optional[float] = None
+    cum_return_rate: float = 0.0
+    cum_pnl: float = 0.0
+    drawdown: float = 0.0
+
+
+class AccountPerformanceSeriesResponse(BaseModel):
+    """账户收益走势序列响应。"""
+
+    account_id: int
+    range: str
+    data_updated_to: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    points: list[AccountPerformanceSeriesPoint] = Field(default_factory=list)
+
+
 class DepositRequest(BaseModel):
     """入金请求"""
 

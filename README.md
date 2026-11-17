@@ -8,6 +8,8 @@ GeniusStroke 是一个本地运行的投资数据看板与 API 服务，用于�
 
 本项目使用 MIT License 发布，详见 [LICENSE](LICENSE)。
 
+第三方组件：前端图表使用 [Apache ECharts](https://echarts.apache.org/) 6.1.0（Apache License 2.0），随附在 `index_data/static/vendor/echarts/6.1.0/`，许可证与版权声明见同目录的 `LICENSE`、`NOTICE`。
+
 ## 快速开始
 
 在仓库根目录执行：

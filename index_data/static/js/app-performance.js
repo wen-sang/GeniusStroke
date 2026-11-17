@@ -115,7 +115,7 @@ function formatHoldingDays(value) {
 
 let performanceSubTab = 'overview';
 
-function switchPerformanceTab(tabName, loadContext = null) {
+function switchPerformanceTab(tabName, loadContext = null, { reload = true } = {}) {
     performanceSubTab = tabName;
     document.querySelectorAll('#view-performance .performance-sub-tabs .sub-tab-item').forEach((tab) => {
         const isTarget = tab.getAttribute('data-tab') === tabName;
@@ -124,7 +124,8 @@ function switchPerformanceTab(tabName, loadContext = null) {
     });
     document.getElementById('performance-overview-panel')?.classList.toggle('hidden', tabName !== 'overview');
     document.getElementById('performance-periods-panel')?.classList.toggle('hidden', tabName !== 'periods');
-    if (!state.currentAccount) return;
+    // reload=false：只切面板不取数（总览跳转时先切子 Tab，再由主 Tab 切换统一加载，避免重复请求）
+    if (!reload || !state.currentAccount) return;
     if (tabName === 'periods') {
         loadPerformancePeriods(loadContext);
     } else {
