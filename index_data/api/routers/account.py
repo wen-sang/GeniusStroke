@@ -122,7 +122,7 @@ async def get_account_performance_periods(
 @router.get("/performance/series", response_model=AccountPerformanceSeriesResponse)
 async def get_account_performance_series(
     account_id: int = Query(1, description="账户ID"),
-    range_key: str = Query("all", alias="range", description="区间 1m/3m/6m/ytd/1y/all"),
+    range_key: str = Query("all", alias="range", description="区间 mtd/1m/3m/6m/ytd/1y/all（mtd = 本月）"),
 ):
     """首页收益走势：当前有效净值段内按区间逐日输出累计收益率、累计收益额和回撤。"""
     try:

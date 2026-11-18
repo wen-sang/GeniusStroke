@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from math import isfinite, sqrt
 from statistics import pstdev
 from typing import Dict, List, Optional, Tuple
@@ -24,8 +24,8 @@ class AccountPerformanceService:
     # 周期桶内平仓卖单样本低于该值时，胜率/盈亏比不展示（小样本无统计意义）
     MIN_TRADE_QUALITY_SAMPLES = 10
 
-    # 收益走势区间：按最新数据日回推的自然月数；ytd、all 单独处理
-    SERIES_RANGES = ("1m", "3m", "6m", "ytd", "1y", "all")
+    # 收益走势区间：按最新数据日回推的自然月数；mtd（本月）、ytd、all 单独处理
+    SERIES_RANGES = ("mtd", "1m", "3m", "6m", "ytd", "1y", "all")
     SERIES_RANGE_MONTHS = {"1m": 1, "3m": 3, "6m": 6, "1y": 12}
 
     def get_account_performance(self, account_id: int) -> Dict:
@@ -185,7 +185,7 @@ class AccountPerformanceService:
         累加，回撤以区间前最后一个交易日（基准点）的净值为起点。基准点作为首点输出，三个值均为 0。
         """
         if range_key not in self.SERIES_RANGES:
-            raise ValidationError("range 必须是 1m/3m/6m/ytd/1y/all")
+            raise ValidationError("range 必须是 mtd/1m/3m/6m/ytd/1y/all")
         account = trade_dao.get_account(account_id)
         if not account:
             raise ValidationError("账户不存在")
@@ -224,10 +224,13 @@ class AccountPerformanceService:
         }
 
     def _series_cutoff_date(self, end_date: str, range_key: str) -> Optional[str]:
-        """区间基准日：最新数据日回推 N 个自然月（目标月没有该日时取月末）；今年取上一年 12-31；全部没有基准日。"""
+        """区间基准日：最新数据日回推 N 个自然月（目标月没有该日时取月末）；本月取上月最后一天；今年取上一年 12-31；全部没有基准日。"""
         if range_key == "all":
             return None
         end = datetime.strptime(end_date, "%Y-%m-%d").date()
+        if range_key == "mtd":
+            # 基准点 = 上月最后一个交易日，区间与周期视图（月）的最新一桶相同
+            return (end.replace(day=1) - timedelta(days=1)).isoformat()
         if range_key == "ytd":
             return f"{end.year - 1}-12-31"
         month_index = end.year * 12 + (end.month - 1) - self.SERIES_RANGE_MONTHS[range_key]

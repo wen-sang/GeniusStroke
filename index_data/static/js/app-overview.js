@@ -5,6 +5,7 @@
 const OVERVIEW_MONTHLY_COUNT = 12;
 
 const OVERVIEW_RANGE_LABELS = {
+    mtd: '本月', // 最新数据日所在自然月，基准点为上月最后一个交易日（同周期视图“月”的最新一桶）
     '1m': '近1月',
     '3m': '近3月',
     '6m': '近6月',
