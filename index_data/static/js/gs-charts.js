@@ -124,6 +124,49 @@
         };
     }
 
+    // 走势图横轴（交易日）的标签规则，见视觉规范 §29.3：
+    // 跨度超过 200 天按月标注（年-月），标签只放在每月第一个交易日；否则按交易日标注（月-日）。
+    // 都从最右边往前每隔 step 个取一个，step 取相邻标签不挤的最小值。
+    // step 按容器宽度估算，不用实际绘图区宽度：绘图区随纵轴标签变宽变窄，按它算的话切换指标时标签会跟着变。
+    const DATE_AXIS_LONG_SPAN_DAYS = 200;
+    const DATE_AXIS_MONTH_STEPS = [1, 2, 3, 6, 12, 24, 60, 120];
+    const DATE_AXIS_DAY_STEPS = [1, 2, 5, 10, 20, 40, 60];
+    const DATE_AXIS_MIN_GAP_PX = { month: 56, day: 44 }; // 相邻标签中心的最小距离：标签宽度（年-月约 44px、月-日约 32px）加 12px 留白
+    const DATE_AXIS_RESERVED_PX = 72; // 纵轴标签与网格左右边距大约占去的宽度
+
+    function pickDateLabelIndexes(dates, byMonth, plotWidth) {
+        const unitPx = plotWidth / Math.max(dates.length - 1, 1);
+        const candidates = [];
+        dates.forEach((date, index) => {
+            if (!byMonth || (index > 0 && date.slice(0, 7) !== dates[index - 1].slice(0, 7))) candidates.push(index);
+        });
+        const minGap = byMonth ? DATE_AXIS_MIN_GAP_PX.month : DATE_AXIS_MIN_GAP_PX.day;
+        let picked = [];
+        for (const step of byMonth ? DATE_AXIS_MONTH_STEPS : DATE_AXIS_DAY_STEPS) {
+            picked = candidates.filter((_, order) => (candidates.length - 1 - order) % step === 0);
+            const gaps = picked.slice(1).map((index, order) => index - picked[order]);
+            if (!gaps.length || Math.min(...gaps) * unitPx >= minGap) break;
+        }
+        return picked;
+    }
+
+    function buildDateAxis(tokens, el, dates) {
+        const spanDays = (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / 86400000;
+        const byMonth = spanDays > DATE_AXIS_LONG_SPAN_DAYS;
+        const axis = buildCategoryAxis(tokens, dates, (value) => (byMonth ? value.slice(0, 7) : value.slice(5)), false);
+        let pickedWidth = null;
+        let picked = new Set();
+        // ECharts 每次排版（包括容器缩放后）都会逐个下标询问是否显示；容器宽度变了才重新挑
+        axis.axisLabel.interval = (index) => {
+            if (el.clientWidth !== pickedWidth) {
+                pickedWidth = el.clientWidth;
+                picked = new Set(pickDateLabelIndexes(dates, byMonth, pickedWidth - DATE_AXIS_RESERVED_PX));
+            }
+            return picked.has(index);
+        };
+        return axis;
+    }
+
     function buildValueAxis(tokens, valueFormatter) {
         return {
             type: 'value',
@@ -148,6 +191,7 @@
 
     /**
      * 面积折线（收益走势）。
+     * options.dates: 交易日 'YYYY-MM-DD'，升序；横轴标签由本文件按日历规则生成，业务不传格式化函数。
      * options.colorMode: 'sign' 按 0 轴分色（上方 --up-red、下方 --down-green）；'down' 全程 --down-green（回撤）。
      */
     function trend(el, options) {
@@ -159,7 +203,7 @@
             aria: { enabled: true, label: { description: options.ariaLabel || '' } },
             grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
             tooltip: buildTooltip(tokens, 'line', options.tooltipTitle, options.tooltipLines),
-            xAxis: buildCategoryAxis(tokens, options.categories, options.categoryFormatter, false),
+            xAxis: buildDateAxis(tokens, el, options.dates),
             yAxis: buildValueAxis(tokens, options.valueFormatter),
             series: [{
                 type: 'line',

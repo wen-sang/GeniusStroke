@@ -3,7 +3,6 @@
 // 图表一律经 GSCharts（gs-charts.js）绘制；数值格式复用 app-performance.js，与绩效 Tab 显示一致。
 
 const OVERVIEW_MONTHLY_COUNT = 12;
-const OVERVIEW_LONG_SPAN_DAYS = 200; // 走势跨度超过该天数时横轴显示年月，否则显示月日
 
 const OVERVIEW_RANGE_LABELS = {
     '1m': '近1月',
@@ -113,12 +112,10 @@ function renderOverviewTrend() {
     setOverviewChartStatus('trend', 'ready');
     const metric = OVERVIEW_TREND_METRICS[overviewState.metric];
     const values = points.map(metric.pick);
-    const longSpan = isOverviewLongSpan(points);
     GSCharts.trend(chartEl, {
-        categories: points.map((point) => point.trade_date),
+        dates: points.map((point) => point.trade_date),
         values,
         colorMode: metric.colorMode,
-        categoryFormatter: (value) => formatOverviewAxisDate(value, longSpan),
         valueFormatter: metric.axis,
         tooltipTitle: (index) => points[index].trade_date,
         tooltipLines: (index) => [
@@ -268,17 +265,6 @@ function setOverviewPillActive(container, activeButton) {
         button.classList.toggle('active', isActive);
         button.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
-}
-
-function isOverviewLongSpan(points) {
-    const first = new Date(points[0].trade_date);
-    const last = new Date(points[points.length - 1].trade_date);
-    return (last - first) / 86400000 > OVERVIEW_LONG_SPAN_DAYS;
-}
-
-function formatOverviewAxisDate(value, longSpan) {
-    const text = String(value || '');
-    return longSpan ? text.slice(0, 7) : text.slice(5);
 }
 
 function formatOverviewSignedAmount(value) {
