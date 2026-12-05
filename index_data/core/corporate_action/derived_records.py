@@ -82,6 +82,7 @@ def rebuild_derived_records(action: CorporateAction, preview: Dict, conn) -> Non
         biz_date=action.effective_date,
         flow_type="DIVIDEND",
         direction="IN",
+        asset_code=action.asset_code,
         amount=float(dividend_cash),
         status="ACTIVE",
         remark=f"企业事件派生: {action.action_type}",

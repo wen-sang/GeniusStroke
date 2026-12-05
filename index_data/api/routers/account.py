@@ -7,6 +7,8 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 
+from api.models import PaginatedResponse
+
 from api.routers.account_models import (
     AccountDeleteResponse,
     AccountListItem,
@@ -21,6 +23,7 @@ from api.routers.account_models import (
     CashFlowCreateRequest,
     CashFlowResponse,
     DepositRequest,
+    DividendTaxUpdateRequest,
     ImportRebuildRequest,
     ImportRebuildResponse,
     OperationResponse,
@@ -325,6 +328,32 @@ async def adjust(
         raise_internal_http_error("调账失败 account_id=%s amount=%s", "调账失败", exc, account_id, req.amount)
 
 
+@router.get("/cash-flows/page", response_model=PaginatedResponse)
+async def get_cash_flows_page(
+    account_id: int = Query(1, ge=1, description="账户ID"),
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(60, ge=1, le=100, description="每页数量"),
+    flow_type: Optional[str] = Query(None, description="资金流水类型"),
+):
+    """分页查询账户资金流水（含有效与已作废记录）。"""
+    try:
+        return cash_flow_service.get_cash_flows_page(
+            account_id=account_id,
+            page=page,
+            page_size=page_size,
+            flow_type=flow_type,
+        )
+    except ValidationError as exc:
+        raise_validation_http_error(
+            "资金流水分页查询校验失败 account_id=%s detail=%s",
+            exc,
+            account_id,
+            detail_to_status=resolve_account_validation_status,
+        )
+    except Exception as exc:
+        raise_internal_http_error("资金流水分页查询失败 account_id=%s", "资金流水分页查询失败", exc, account_id)
+
+
 @router.get("/cash-flows", response_model=List[CashFlowResponse])
 async def get_cash_flows(
     account_id: int = Query(1, description="账户ID"),
@@ -378,9 +407,11 @@ async def create_cash_flow(
             amount=req.amount,
             remark=req.remark,
             biz_date=req.biz_date,
-            source_type="CORPORATE_ACTION" if req.related_action_id else "MANUAL",
+            source_type="MANUAL",
             source_ref_id=str(req.related_action_id) if req.related_action_id else None,
             adjust_direction=req.adjust_direction,
+            asset_code=req.asset_code,
+            related_action_id=req.related_action_id,
         )
         return CashFlowResponse(**cash_flow.to_dict())
     except ValidationError as exc:
@@ -397,6 +428,69 @@ async def create_cash_flow(
             exc,
             account_id,
             req.flow_type,
+        )
+
+
+@router.put("/cash-flows/{flow_id}", response_model=CashFlowResponse)
+async def update_dividend_tax_cash_flow(
+    flow_id: int,
+    req: DividendTaxUpdateRequest,
+    account_id: int = Query(1, ge=1, description="账户ID"),
+):
+    """修改股息红利税流水。"""
+    try:
+        updated = cash_flow_service.update_dividend_tax(
+            account_id=account_id,
+            flow_id=flow_id,
+            biz_date=req.biz_date,
+            amount=req.amount,
+            asset_code=req.asset_code,
+            related_action_id=req.related_action_id,
+            remark=req.remark,
+        )
+        return CashFlowResponse(**updated)
+    except ValidationError as exc:
+        raise_validation_http_error(
+            "股息红利税修改参数校验失败 account_id=%s flow_id=%s detail=%s",
+            exc,
+            account_id,
+            flow_id,
+            detail_to_status=resolve_account_validation_status,
+        )
+    except Exception as exc:
+        raise_internal_http_error(
+            "股息红利税修改失败 account_id=%s flow_id=%s",
+            "股息红利税修改失败",
+            exc,
+            account_id,
+            flow_id,
+        )
+
+
+@router.post("/cash-flows/{flow_id}/cancel", response_model=OperationResponse)
+async def cancel_dividend_tax_cash_flow(
+    flow_id: int,
+    account_id: int = Query(1, ge=1, description="账户ID"),
+):
+    """逻辑作废股息红利税流水。"""
+    try:
+        cash_flow_service.cancel_dividend_tax(account_id=account_id, flow_id=flow_id)
+        return OperationResponse(success=True, message="股息红利税已作废")
+    except ValidationError as exc:
+        raise_validation_http_error(
+            "股息红利税作废参数校验失败 account_id=%s flow_id=%s detail=%s",
+            exc,
+            account_id,
+            flow_id,
+            detail_to_status=resolve_account_validation_status,
+        )
+    except Exception as exc:
+        raise_internal_http_error(
+            "股息红利税作废失败 account_id=%s flow_id=%s",
+            "股息红利税作废失败",
+            exc,
+            account_id,
+            flow_id,
         )
 
 

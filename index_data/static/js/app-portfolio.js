@@ -97,6 +97,10 @@ function renderPositionCorporateActionButtons(position) {
                         <span class="row-action-symbol">除</span>
                         <span>股票除权除息</span>
                     </button>
+                    <button type="button" class="row-action-item" data-position-action="dividend-tax" data-code="${code}" data-name="${name}">
+                        <span class="row-action-symbol">税</span>
+                        <span>股息红利税</span>
+                    </button>
         `;
     }
     return `
@@ -148,6 +152,14 @@ function openPositionStockCorporateAction(event, stockCode, stockName) {
     event.stopPropagation();
     closePositionActionMenus();
     openStockCorporateActionModal(stockCode, stockName);
+}
+
+function openPositionDividendTax(event, stockCode, stockName) {
+    event.stopPropagation();
+    closePositionActionMenus();
+    if (typeof openDividendTaxModal === 'function') {
+        openDividendTaxModal({ assetCode: stockCode, assetName: stockName });
+    }
 }
 
 function openStockCorporateActionModal(stockCode, stockName, options = {}) {
@@ -409,6 +421,10 @@ function ensurePositionActionMenuBinding(tbody) {
         }
         if (action === 'stock-corporate-action') {
             openPositionStockCorporateAction(event, code, name);
+            return;
+        }
+        if (action === 'dividend-tax') {
+            openPositionDividendTax(event, code, name);
         }
     });
 

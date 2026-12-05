@@ -30,13 +30,15 @@
     .table-container,
     .market-table-wrapper,
     #transactions-orders-panel,
-    #transactions-corporate-actions-panel {
+    #transactions-corporate-actions-panel,
+    #transactions-cash-flows-panel {
         overflow-x: auto;
     }
 
     .table-container .data-table,
     #transactions-orders-panel .data-table,
     #transactions-corporate-actions-panel .data-table,
+    #transactions-cash-flows-panel .data-table,
     #market-panel-market .data-table,
     #market-panel-fundamental .data-table {
         min-width: 960px;
@@ -218,4 +220,11 @@
 .preview-placeholder-text {
     font-size: 13px;
     color: var(--text-secondary);
+}
+
+.trade-tax-hint {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-tertiary);
 }

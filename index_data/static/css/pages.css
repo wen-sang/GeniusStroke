@@ -1308,6 +1308,14 @@
     margin-bottom: 16px;
 }
 
+.cash-flow-type-filter {
+    margin-top: 0;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 28px;
+}
+
 .am-sub-tabs {
     margin-top: 0;
     margin-bottom: 16px;

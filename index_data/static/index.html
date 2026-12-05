@@ -6,11 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GeniusStroke - 投资组合</title>
     <!-- 引入提取的 CSS -->
-    <link rel="stylesheet" href="/static/css/base.css?v=20261117-home-dashboard-r6">
-    <link rel="stylesheet" href="/static/css/layout.css?v=20261117-home-dashboard-r6">
-    <link rel="stylesheet" href="/static/css/components.css?v=20261117-home-dashboard-r6">
-    <link rel="stylesheet" href="/static/css/pages.css?v=20261117-home-dashboard-r6">
-    <link rel="stylesheet" href="/static/css/utilities.css?v=20261117-home-dashboard-r6">
+    <link rel="stylesheet" href="/static/css/base.css?v=20261204-dividend-tax-r1">
+    <link rel="stylesheet" href="/static/css/layout.css?v=20261204-dividend-tax-r1">
+    <link rel="stylesheet" href="/static/css/components.css?v=20261204-dividend-tax-r1">
+    <link rel="stylesheet" href="/static/css/pages.css?v=20261204-dividend-tax-r1">
+    <link rel="stylesheet" href="/static/css/utilities.css?v=20261204-dividend-tax-r1">
 </head>
 
 <body>
@@ -143,7 +143,7 @@
                     </button>
                     <button type="button" class="dropdown-item" data-action="open-modal" data-modal="dividendTaxModal">
                         <svg class="item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M7 11h10"/><path d="M9 15h6"/><path d="M12 3v18"/></svg>
-                        <span>红利税</span>
+                        <span>股息红利税</span>
                     </button>
                     <div class="dropdown-divider"></div>
                 </div>
@@ -396,6 +396,7 @@
             <div class="sub-tabs" id="transactionSubTabs" role="tablist" aria-label="交易管理子导航">
                 <button class="sub-tab-item active" type="button" role="tab" aria-selected="true" aria-controls="transactions-orders-panel" data-action="switch-tab" data-group="transaction" data-tab="trade_orders">交易记录</button>
                 <button class="sub-tab-item" type="button" role="tab" aria-selected="false" aria-controls="transactions-corporate-actions-panel" data-action="switch-tab" data-group="transaction" data-tab="corporate_actions">企业事件</button>
+                <button class="sub-tab-item" type="button" role="tab" aria-selected="false" aria-controls="transactions-cash-flows-panel" data-action="switch-tab" data-group="transaction" data-tab="cash_flows">资金流水</button>
             </div>
             <div id="transactions-orders-panel">
                 <div class="sub-tabs trade-order-side-filter" id="tradeOrderSideFilter" role="group" aria-label="交易方向筛选">
@@ -479,6 +480,50 @@
                 <div class="list-pagination" data-list-pagination="transaction_actions">
                     <div class="list-pagination-loading hidden"></div>
                     <button class="list-pagination-button hidden" type="button" data-action="load-more" data-target="transaction_actions">加载更多</button>
+                    <div class="list-pagination-end hidden">已加载全部</div>
+                </div>
+            </div>
+            <div id="transactions-cash-flows-panel" class="hidden">
+                <div class="sub-tabs cash-flow-type-filter" id="cashFlowTypeFilter" role="group" aria-label="资金流水类型筛选">
+                    <button class="sub-tab-item active" type="button" data-action="switch-cash-flow-type" data-flow-type="ALL" aria-pressed="true">全部</button>
+                    <button class="sub-tab-item" type="button" data-action="switch-cash-flow-type" data-flow-type="DIVIDEND_TAX" aria-pressed="false">股息红利税</button>
+                    <button class="sub-tab-item" type="button" data-action="switch-cash-flow-type" data-flow-type="DIVIDEND" aria-pressed="false">分红入账</button>
+                    <button class="sub-tab-item" type="button" data-action="switch-cash-flow-type" data-flow-type="DEPOSIT" aria-pressed="false">入金</button>
+                    <button class="sub-tab-item" type="button" data-action="switch-cash-flow-type" data-flow-type="WITHDRAW" aria-pressed="false">出金</button>
+                    <button class="sub-tab-item" type="button" data-action="switch-cash-flow-type" data-flow-type="ADJUST" aria-pressed="false">调账</button>
+                </div>
+                <table class="data-table fixed-layout">
+                    <colgroup>
+                        <col class="col-w-11"> <!-- 业务日期 -->
+                        <col class="col-w-9">  <!-- 代码 -->
+                        <col class="col-w-12"> <!-- 名称 -->
+                        <col class="col-w-11"> <!-- 类型 -->
+                        <col class="col-w-8">  <!-- 方向 -->
+                        <col class="col-w-12"> <!-- 金额 -->
+                        <col class="col-w-9">  <!-- 状态 -->
+                        <col class="col-w-16"> <!-- 备注 -->
+                        <col class="col-w-12"> <!-- 操作 -->
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>业务日期</th>
+                            <th>代码</th>
+                            <th>名称</th>
+                            <th>类型</th>
+                            <th>方向</th>
+                            <th class="num-col">金额</th>
+                            <th>状态</th>
+                            <th>备注</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- JS 加载 -->
+                    </tbody>
+                </table>
+                <div class="list-pagination" data-list-pagination="transaction_cash_flows">
+                    <div class="list-pagination-loading hidden"></div>
+                    <button class="list-pagination-button hidden" type="button" data-action="load-more" data-target="transaction_cash_flows">加载更多</button>
                     <div class="list-pagination-end hidden">已加载全部</div>
                 </div>
             </div>
@@ -1255,6 +1300,7 @@
                     <span class="trade-total-label" id="tradeTotalLabel">总计金额</span>
                     <span class="trade-total-value" id="tradeTotal">0.00</span>
                 </div>
+                <div class="trade-tax-hint hidden" id="tradeDividendTaxHint">提示：股息红利税补缴按券商清算流水单独记录（持仓菜单 / 添加交易▾ → 股息红利税）。</div>
             </div>
 
             <div class="modal-footer trade-modal-footer">
@@ -1493,37 +1539,43 @@
         </div>
     </div>
 
-    <!-- 红利税弹窗 -->
+    <!-- 股息红利税弹窗 -->
     <div id="dividendTaxModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="dividendTaxModalTitle">
-        <div class="modal-box modal-box-xs" data-prevent-close="true">
+        <div class="modal-box" data-prevent-close="true">
             <div class="modal-header">
-                <h2 class="modal-title" id="dividendTaxModalTitle">红利税</h2>
+                <h2 class="modal-title" id="dividendTaxModalTitle">股息红利税</h2>
                 <button class="modal-close" data-action="close-modal" data-modal="dividendTaxModal" aria-label="关闭">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-row">
-                    <div class="form-group form-group-full-width">
+                    <div class="form-group">
                         <label class="form-label">扣税日期 <span class="required-mark">*</span></label>
                         <input type="date" class="form-input" id="form-dividend-tax-date">
+                        <span class="form-error hidden" id="err-dividend-tax-date">请选择扣税日期</span>
                     </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group form-group-full-width">
+                    <div class="form-group">
                         <label class="form-label">扣税金额 <span class="required-mark">*</span></label>
-                        <input type="number" step="0.01" class="form-input" placeholder="输入红利税金额" id="form-dividend-tax-amount">
+                        <input type="number" min="0.01" step="0.01" class="form-input" placeholder="输入红利税金额" id="form-dividend-tax-amount">
                         <span class="form-error hidden" id="err-dividend-tax-amount">金额必须大于0</span>
                     </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group form-group-full-width">
-                        <label class="form-label">关联企业事件 ID</label>
-                        <input type="number" step="1" min="1" class="form-input" placeholder="选填" id="form-dividend-tax-related-action-id">
+                    <div class="form-group">
+                        <label class="form-label">股票代码</label>
+                        <input type="text" class="form-input" placeholder="选填，如 600900" id="form-dividend-tax-code">
+                        <span class="form-error hidden" id="err-dividend-tax-code"></span>
                     </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group form-group-full-width">
+                    <div class="form-group">
+                        <label class="form-label">股票名称</label>
+                        <input type="text" class="form-input" placeholder="自动带出" id="form-dividend-tax-name" disabled>
+                    </div>
+                    <div class="form-group span-2">
+                        <label class="form-label">关联分红事件</label>
+                        <select class="form-select" id="form-dividend-tax-related-action-id">
+                            <option value="">不指定具体分红批次</option>
+                        </select>
+                    </div>
+                    <div class="form-group span-2">
                         <label class="form-label">备注</label>
-                        <input type="text" class="form-input" placeholder="选填" id="form-dividend-tax-remark">
+                        <input type="text" class="form-input" maxlength="128" placeholder="选填，默认记录为股息红利税" id="form-dividend-tax-remark">
                     </div>
                 </div>
             </div>
@@ -1601,14 +1653,14 @@
     <!-- Scripts -->
     <script src="/static/js/utils.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/quote-service.js?v=20261018-quote-chunk-r1"></script>
-    <script src="/static/js/app-core.js?v=20261117-home-dashboard-r2"></script>
+    <script src="/static/js/app-core.js?v=20261204-dividend-tax-r1"></script>
     <script src="/static/js/app-ui.js?v=20261018-visual-debt-r2"></script>
-    <script src="/static/js/app-account.js?v=20261117-home-dashboard-r2"></script>
-    <script src="/static/js/app-portfolio.js?v=20261018-visual-debt-r2"></script>
-    <script src="/static/js/app-trade-modal.js?v=20260726-trade-modal-r1"></script>
+    <script src="/static/js/app-account.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-portfolio.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-trade-modal.js?v=20261204-dividend-tax-r1"></script>
     <script src="/static/js/app-corporate-action-modal.js?v=20260717-refactor-r4"></script>
-    <script src="/static/js/app-transactions-list.js?v=20261018-visual-debt-r2"></script>
-    <script src="/static/js/app-cash-modals.js?v=20260717-refactor-r4"></script>
+    <script src="/static/js/app-transactions-list.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-cash-modals.js?v=20261204-dividend-tax-r1"></script>
     <script src="/static/js/app-asset-catalog.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/app-analysis-list.js?v=20261018-visual-debt-r2"></script>
     <script src="/static/js/app-asset-manager.js?v=20261018-visual-debt-r2"></script>
@@ -1618,7 +1670,7 @@
     <script src="/static/js/gs-charts.js?v=20261118-trend-axis-labels-r1"></script>
     <script src="/static/js/app-overview.js?v=20261118-overview-month-to-date-r1"></script>
     <script src="/static/js/app-data-sync.js?v=20260717-refactor-r4"></script>
-    <script src="/static/js/app.js?v=20260717-refactor-r4"></script>
+    <script src="/static/js/app.js?v=20261204-dividend-tax-r1"></script>
 </body>
 
 </html>

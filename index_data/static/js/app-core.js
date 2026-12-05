@@ -63,6 +63,9 @@ const state = {
     tradeOrderSideFilter: 'BUY',
     tradeOrdersLoadSeq: 0,
     corporateActions: [],
+    cashFlows: [],
+    cashFlowTypeFilter: 'ALL',
+    cashFlowsLoadSeq: 0,
     transactionSubTab: 'trade_orders',
 };
 
@@ -80,6 +83,14 @@ const stockCorporateActionState = {
     bundleRefId: null,
 };
 
+const dividendTaxModalState = {
+    mode: 'create',
+    flowId: null,
+    originalAmount: 0,
+    lookupSeq: 0,
+    cachedStockDividendActions: [],
+};
+
 
 function createPaginationState() {
     return {
@@ -95,6 +106,7 @@ const listPaginationState = {
     positions: createPaginationState(),
     transaction_orders: createPaginationState(),
     transaction_actions: createPaginationState(),
+    transaction_cash_flows: createPaginationState(),
     market_trading: createPaginationState(),
     market_technical: createPaginationState(),
     market_fundamental: createPaginationState(),
@@ -220,6 +232,7 @@ async function loadMoreList(key) {
     if (key === 'positions') return loadPositions(loadContext, true);
     if (key === 'transaction_orders') return loadTradeOrders(loadContext, true);
     if (key === 'transaction_actions') return loadCorporateActionRows(loadContext, true);
+    if (key === 'transaction_cash_flows') return loadCashFlowRows(loadContext, true);
     if (key === 'market_trading') return loadMarketRows(loadContext, true);
     if (key === 'market_technical') return loadTechnicalRows(loadContext, true);
     if (key === 'market_fundamental') return loadFundamentalRows(loadContext, true);

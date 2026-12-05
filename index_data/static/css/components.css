@@ -507,7 +507,8 @@
     text-align: right;
 }
 
-#transactions-orders-panel .transaction-remark-cell {
+#transactions-orders-panel .transaction-remark-cell,
+#transactions-cash-flows-panel .transaction-remark-cell {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

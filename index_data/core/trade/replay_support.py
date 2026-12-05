@@ -77,10 +77,11 @@ class TradeReplaySupport:
         cursor = conn.cursor()
         columns = self._get_table_columns(conn, "account_cash_flow")
         status_expr = "status" if "status" in columns else "'ACTIVE' AS status"
+        asset_code_expr = "asset_code" if "asset_code" in columns else "NULL AS asset_code"
         status_filter = "AND COALESCE(status, 'ACTIVE') = 'ACTIVE'" if "status" in columns else ""
         sql = f"""
             SELECT
-                flow_id, account_id, biz_date, flow_type, direction, amount, {status_expr}, remark,
+                flow_id, account_id, biz_date, flow_type, direction, amount, {asset_code_expr}, {status_expr}, remark,
                 source_type, source_ref_id, created_at, updated_at
             FROM account_cash_flow
             WHERE account_id = ?

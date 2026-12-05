@@ -154,6 +154,7 @@ class CashFlow:
     biz_date: str = ""
     flow_type: str = ""  # DEPOSIT, WITHDRAW, ADJUST
     direction: str = "IN"  # IN, OUT
+    asset_code: Optional[str] = None
     amount: float = 0.0
     status: str = "ACTIVE"  # ACTIVE, CANCELLED
     remark: str = ""
@@ -170,6 +171,7 @@ class CashFlow:
             "biz_date": self.biz_date,
             "flow_type": self.flow_type,
             "direction": self.direction,
+            "asset_code": self.asset_code,
             "amount": self.amount,
             "status": self.status,
             "remark": self.remark,
@@ -188,6 +190,7 @@ class CashFlow:
             biz_date=data.get("biz_date", ""),
             flow_type=data.get("flow_type", ""),
             direction=data.get("direction", "IN"),
+            asset_code=data.get("asset_code"),
             amount=data.get("amount", 0.0),
             status=data.get("status", "ACTIVE"),
             remark=data.get("remark", ""),

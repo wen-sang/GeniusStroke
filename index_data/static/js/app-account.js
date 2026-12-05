@@ -432,7 +432,7 @@ function switchMainTab(tabName) {
 // ==================== Tab 状态与 URL hash 同步（深链） ====================
 
 const MAIN_TAB_NAMES = ['overview', 'positions', 'transactions', 'analysis', 'performance'];
-const TRANSACTION_SUB_TAB_NAMES = ['trade_orders', 'corporate_actions'];
+const TRANSACTION_SUB_TAB_NAMES = ['trade_orders', 'corporate_actions', 'cash_flows'];
 
 function parseTabHash() {
     const match = window.location.hash.match(/^#\/([a-z_]+)(?:\/([a-z_]+))?$/);
@@ -472,7 +472,10 @@ function applyTabFromHash() {
 function getActiveTransactionSubTabName() {
     const active = document.querySelector('#transactionSubTabs .sub-tab-item.active');
     if (!active) return state.transactionSubTab;
-    return active.innerText === '企业事件' ? 'corporate_actions' : 'trade_orders';
+    if (active.dataset && active.dataset.tab) return active.dataset.tab;
+    if (active.innerText === '企业事件') return 'corporate_actions';
+    if (active.innerText === '资金流水') return 'cash_flows';
+    return 'trade_orders';
 }
 
 // ==================== 页面逻辑: 账户概览 ====================

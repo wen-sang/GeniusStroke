@@ -1,5 +1,5 @@
 // app-cash-modals.js
-// 资金弹窗：入金 / 出金 / 红利税 / 现金调整
+// 资金弹窗：入金 / 出金 / 股息红利税（新增、修改、作废） / 现金调整
 
 function getRequiredCurrentAccountId() {
     const accountId = Number(state.currentAccount);
@@ -20,7 +20,7 @@ function openDepositModal() {
     modal.classList.add("active");
     setTimeout(() => {
         const input = document.getElementById("form-deposit-amount");
-        if(input) input.focus();
+        if (input) input.focus();
     }, 100);
 }
 
@@ -97,7 +97,7 @@ function openWithdrawModal() {
     modal.classList.add("active");
     setTimeout(() => {
         const input = document.getElementById("form-withdraw-amount");
-        if(input) input.focus();
+        if (input) input.focus();
     }, 100);
 }
 
@@ -162,78 +162,368 @@ async function submitWithdraw() {
     }
 }
 
-/* ==================== 红利税弹窗 ==================== */
-function openDividendTaxModal() {
+/* ==================== 股息红利税弹窗 ==================== */
+function ensureDividendTaxModalBindings() {
+    const codeInput = document.getElementById("form-dividend-tax-code");
+    const actionSelect = document.getElementById("form-dividend-tax-related-action-id");
+
+    if (codeInput && codeInput.dataset.bound !== "true") {
+        codeInput.addEventListener("blur", () => {
+            const code = codeInput.value.trim();
+            syncDividendTaxAssetAndActions(code);
+        });
+        codeInput.dataset.bound = "true";
+    }
+
+    if (actionSelect && actionSelect.dataset.bound !== "true") {
+        actionSelect.addEventListener("change", () => {
+            const selectedOption = actionSelect.options[actionSelect.selectedIndex];
+            if (!selectedOption || !selectedOption.value) return;
+            const optionCode = selectedOption.dataset.code || "";
+            const optionName = selectedOption.dataset.name || "";
+            const currentCodeInput = document.getElementById("form-dividend-tax-code");
+            const currentNameInput = document.getElementById("form-dividend-tax-name");
+            if (optionCode && currentCodeInput && !currentCodeInput.value.trim()) {
+                currentCodeInput.value = optionCode;
+                if (currentNameInput) currentNameInput.value = optionName;
+            }
+        });
+        actionSelect.dataset.bound = "true";
+    }
+}
+
+function formatDividendActionOptionLabel(action, includeAssetPrefix = false) {
+    const dateText = action.effective_date || action.biz_date || "--";
+    let cashText = "现金分红";
+    if (action.cash_amount !== null && action.cash_amount !== undefined) {
+        const unitText = action.cash_base_unit === "PER_SHARE"
+            ? "每股"
+            : `每${formatNumber(action.cash_base_qty || 10, 0)}股`;
+        cashText = `${unitText}派 ${formatNumber(action.cash_amount, 4)} 元`;
+    }
+    const prefix = includeAssetPrefix
+        ? `${action.asset_code} ${action.asset_name || ""}｜`.trim()
+        : "";
+    return `${prefix}${dateText}｜${cashText}（#${action.action_id || action.row_id}）`;
+}
+
+function renderDividendTaxActionOptions(actions, filterAssetCode = "", selectedActionId = null) {
+    const select = document.getElementById("form-dividend-tax-related-action-id");
+    if (!select) return;
+
+    const normalizedFilter = String(filterAssetCode || "").trim();
+    const filtered = (actions || []).filter((item) => {
+        if ((item.action_type || "").toUpperCase() !== "CASH_DIVIDEND") return false;
+        if ((item.status || "").toUpperCase() !== "CONFIRMED") return false;
+        const isStockDividend = item.tax_mode === "DEFERRED_STOCK_DIVIDEND" || Boolean(item.ex_date);
+        if (!normalizedFilter && !isStockDividend) return false;
+        if (normalizedFilter && item.asset_code !== normalizedFilter) return false;
+        return true;
+    });
+
+    select.innerHTML = "";
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = "不指定具体分红批次";
+    select.appendChild(defaultOpt);
+
+    const includePrefix = !normalizedFilter;
+    filtered.forEach((item) => {
+        const actionId = String(item.action_id || item.row_id || "");
+        if (!actionId) return;
+        const opt = document.createElement("option");
+        opt.value = actionId;
+        opt.textContent = formatDividendActionOptionLabel(item, includePrefix);
+        opt.dataset.code = item.asset_code || "";
+        opt.dataset.name = item.asset_name || "";
+        select.appendChild(opt);
+    });
+
+    if (selectedActionId !== null && selectedActionId !== undefined && String(selectedActionId) !== "") {
+        const targetVal = String(selectedActionId);
+        const exists = Array.from(select.options).some((opt) => opt.value === targetVal);
+        if (!exists) {
+            const fallbackOpt = document.createElement("option");
+            fallbackOpt.value = targetVal;
+            fallbackOpt.textContent = `关联分红事件 #${targetVal}`;
+            select.appendChild(fallbackOpt);
+        }
+        select.value = targetVal;
+    } else {
+        select.value = "";
+    }
+}
+
+async function loadConfirmedCashDividendsForAccount(accountId) {
+    const result = await fetchApi(`/corporate-actions?account_id=${accountId}&status=CONFIRMED&page=1&page_size=100`);
+    const items = Array.isArray(result?.items) ? result.items : [];
+    dividendTaxModalState.cachedStockDividendActions = items;
+    return items;
+}
+
+async function syncDividendTaxAssetAndActions(code, preferredName = "", selectedActionId = null) {
+    const lookupSeq = ++dividendTaxModalState.lookupSeq;
+    const codeInput = document.getElementById("form-dividend-tax-code");
+    const nameInput = document.getElementById("form-dividend-tax-name");
+    const codeErr = document.getElementById("err-dividend-tax-code");
+    const normalizedCode = String(code || "").trim();
+
+    if (codeInput) codeInput.classList.remove("has-error");
+    if (codeErr) codeErr.classList.add("hidden");
+
+    const accountId = Number(state.currentAccount);
+    if (!Number.isInteger(accountId) || accountId <= 0) return;
+
+    if (!normalizedCode) {
+        if (nameInput) {
+            nameInput.value = "";
+            nameInput.placeholder = "自动带出";
+        }
+        const actions = await loadConfirmedCashDividendsForAccount(accountId);
+        if (lookupSeq !== dividendTaxModalState.lookupSeq) return;
+        renderDividendTaxActionOptions(actions, "", selectedActionId);
+        return;
+    }
+
+    if (nameInput && preferredName) {
+        nameInput.value = preferredName;
+    }
+
+    try {
+        const [asset, actions] = await Promise.all([
+            typeof fetchAssetMetaByCode === "function" ? fetchAssetMetaByCode(normalizedCode) : Promise.resolve(null),
+            loadConfirmedCashDividendsForAccount(accountId),
+        ]);
+        if (lookupSeq !== dividendTaxModalState.lookupSeq) return;
+
+        if (!asset) {
+            if (nameInput) {
+                nameInput.value = preferredName || "";
+                nameInput.placeholder = "未找到标的档案";
+            }
+            showFieldError("form-dividend-tax-code", "err-dividend-tax-code", `资产档案不存在: ${normalizedCode}`);
+            renderDividendTaxActionOptions([], normalizedCode, null);
+            return;
+        }
+
+        if (nameInput) {
+            nameInput.value = asset.asset_name || preferredName || "";
+        }
+
+        if (String(asset.asset_type || "").toUpperCase() !== "STOCK") {
+            showFieldError("form-dividend-tax-code", "err-dividend-tax-code", "股息红利税仅适用于股票资产");
+            renderDividendTaxActionOptions([], normalizedCode, null);
+            return;
+        }
+
+        renderDividendTaxActionOptions(actions, normalizedCode, selectedActionId);
+    } catch (err) {
+        if (lookupSeq !== dividendTaxModalState.lookupSeq) return;
+        if (nameInput) nameInput.value = preferredName || "";
+        showFieldError("form-dividend-tax-code", "err-dividend-tax-code", err.message || "股票档案查询失败");
+    }
+}
+
+function openDividendTaxModal(options = {}) {
     const modal = document.getElementById("dividendTaxModal");
     if (!modal) return;
-    document.getElementById("form-dividend-tax-date").value = getTodayDateString();
-    document.getElementById("form-dividend-tax-amount").value = "";
-    document.getElementById("form-dividend-tax-related-action-id").value = "";
-    document.getElementById("form-dividend-tax-remark").value = "";
-    document.getElementById("err-dividend-tax-amount").classList.add("hidden");
+    ensureDividendTaxModalBindings();
+    clearFormErrors("dividendTaxModal");
+
+    const isEdit = options.mode === "edit" && Number(options.flowId) > 0;
+    dividendTaxModalState.mode = isEdit ? "edit" : "create";
+    dividendTaxModalState.flowId = isEdit ? Number(options.flowId) : null;
+    dividendTaxModalState.originalAmount = isEdit ? (Number(options.amount) || 0) : 0;
+
+    const titleEl = document.getElementById("dividendTaxModalTitle");
+    const submitBtn = document.getElementById("btn-save-dividend-tax");
+    if (titleEl) titleEl.textContent = isEdit ? "修改股息红利税" : "股息红利税";
+    if (submitBtn) submitBtn.textContent = isEdit ? "确认修改" : "确定扣税";
+
+    const dateInput = document.getElementById("form-dividend-tax-date");
+    const amountInput = document.getElementById("form-dividend-tax-amount");
+    const codeInput = document.getElementById("form-dividend-tax-code");
+    const nameInput = document.getElementById("form-dividend-tax-name");
+    const remarkInput = document.getElementById("form-dividend-tax-remark");
+
+    if (dateInput) dateInput.value = options.bizDate || getTodayDateString();
+    if (amountInput) amountInput.value = options.amount !== undefined && options.amount !== null ? String(options.amount) : "";
+    if (codeInput) codeInput.value = options.assetCode || "";
+    if (nameInput) {
+        nameInput.value = options.assetName || "";
+        nameInput.placeholder = "自动带出";
+    }
+    if (remarkInput) remarkInput.value = options.remark || "";
+
+    renderDividendTaxActionOptions([], options.assetCode || "", options.relatedActionId ?? null);
+    syncDividendTaxAssetAndActions(
+        options.assetCode || "",
+        options.assetName || "",
+        options.relatedActionId ?? null
+    );
+
     modal.classList.add("active");
     setTimeout(() => {
-        const input = document.getElementById("form-dividend-tax-amount");
-        if (input) input.focus();
+        if (amountInput) amountInput.focus();
     }, 100);
 }
 
 function closeDividendTaxModal() {
     const modal = document.getElementById("dividendTaxModal");
     if (modal) modal.classList.remove("active");
+    dividendTaxModalState.mode = "create";
+    dividendTaxModalState.flowId = null;
+    dividendTaxModalState.originalAmount = 0;
+    dividendTaxModalState.lookupSeq += 1;
+    clearFormErrors("dividendTaxModal");
+}
+
+function openDividendTaxEditModal(flowId) {
+    const normalizedId = Number(flowId);
+    const target = (state.cashFlows || []).find((item) => Number(item.flow_id || item.row_id) === normalizedId);
+    if (!target) {
+        showToast("error", "未找到该条股息红利税记录");
+        return;
+    }
+    openDividendTaxModal({
+        mode: "edit",
+        flowId: normalizedId,
+        bizDate: target.biz_date,
+        amount: target.amount,
+        assetCode: target.asset_code || "",
+        assetName: target.asset_name || "",
+        relatedActionId: target.related_action_id ?? null,
+        remark: target.remark || "",
+    });
+}
+
+async function cancelDividendTaxFlow(flowId) {
+    const normalizedId = Number(flowId);
+    if (!Number.isInteger(normalizedId) || normalizedId <= 0) return;
+
+    const target = (state.cashFlows || []).find((item) => Number(item.flow_id || item.row_id) === normalizedId);
+    const assetLabel = target?.asset_code
+        ? `${target.asset_code}${target.asset_name ? " " + target.asset_name : ""} `
+        : "";
+    const targetLabel = target
+        ? `股息红利税 ${assetLabel}${formatCurrency(target.amount)}（${target.biz_date}）`
+        : `股息红利税 #${normalizedId}`;
+
+    if (!window.confirm(`确认作废 ${targetLabel} 吗？此操作会同步重建账户状态。`)) {
+        return;
+    }
+
+    try {
+        const accountId = getRequiredCurrentAccountId();
+        await fetchApiOrThrow(`/account/cash-flows/${normalizedId}/cancel?account_id=${accountId}`, {
+            method: "POST",
+        });
+        showToast("success", "股息红利税已作废");
+        loadPageData();
+    } catch (err) {
+        showToast("error", `作废股息红利税失败: ${err.message}`);
+    }
 }
 
 async function submitDividendTax() {
     const dateInput = document.getElementById("form-dividend-tax-date");
     const amountInput = document.getElementById("form-dividend-tax-amount");
+    const codeInput = document.getElementById("form-dividend-tax-code");
     const relatedActionInput = document.getElementById("form-dividend-tax-related-action-id");
     const remarkInput = document.getElementById("form-dividend-tax-remark");
-    const errSpan = document.getElementById("err-dividend-tax-amount");
     const btnSubmit = document.getElementById("btn-save-dividend-tax");
 
-    const amount = parseFloat(amountInput.value);
-    if (!dateInput.value) {
-        errSpan.textContent = "请选择扣税日期";
-        errSpan.classList.remove("hidden");
+    clearFormErrors("dividendTaxModal");
+
+    const bizDate = dateInput ? dateInput.value.trim() : "";
+    const amount = parseFloat(amountInput ? amountInput.value : "");
+    const assetCode = codeInput ? codeInput.value.trim() : "";
+    const relatedActionVal = relatedActionInput ? relatedActionInput.value.trim() : "";
+    const remark = remarkInput ? remarkInput.value.trim() : "";
+
+    if (!bizDate) {
+        showFieldError("form-dividend-tax-date", "err-dividend-tax-date", "请选择扣税日期");
         return;
     }
     if (isNaN(amount) || amount <= 0) {
-        errSpan.textContent = "金额必须大于0，请输入合法金额";
-        errSpan.classList.remove("hidden");
+        showFieldError("form-dividend-tax-amount", "err-dividend-tax-amount", "金额必须大于0，请输入合法金额");
         return;
     }
 
-    const afterCash = (state.currentCashBalance || 0) - amount;
-    if (afterCash < 0 && !window.confirm(`扣税后可用现金将为 ${formatCurrency(afterCash)}，确认继续吗？`)) {
+    if (assetCode && typeof fetchAssetMetaByCode === "function") {
+        try {
+            const asset = await fetchAssetMetaByCode(assetCode);
+            if (!asset) {
+                showFieldError("form-dividend-tax-code", "err-dividend-tax-code", `资产档案不存在: ${assetCode}`);
+                return;
+            }
+            if (String(asset.asset_type || "").toUpperCase() !== "STOCK") {
+                showFieldError("form-dividend-tax-code", "err-dividend-tax-code", "股息红利税仅适用于股票资产");
+                return;
+            }
+        } catch (err) {
+            showFieldError("form-dividend-tax-code", "err-dividend-tax-code", err.message || "股票档案查询失败");
+            return;
+        }
+    }
+
+    const isEdit = dividendTaxModalState.mode === "edit" && Number(dividendTaxModalState.flowId) > 0;
+    const cashDeductionDelta = isEdit
+        ? amount - (dividendTaxModalState.originalAmount || 0)
+        : amount;
+    const afterCash = (state.currentCashBalance || 0) - cashDeductionDelta;
+    if (cashDeductionDelta > 0 && afterCash < 0 && !window.confirm(`扣税后可用现金将为 ${formatCurrency(afterCash)}，确认继续吗？`)) {
         return;
     }
 
-    errSpan.classList.add("hidden");
     btnSubmit.disabled = true;
     const oldText = btnSubmit.textContent;
     btnSubmit.textContent = "提交中...";
 
     try {
         const accountId = getRequiredCurrentAccountId();
-        const payload = {
-            flow_type: "DIVIDEND_TAX",
-            amount,
-            biz_date: dateInput.value,
-            remark: remarkInput.value || "红利税"
-        };
-        const relatedActionId = Number(relatedActionInput.value);
-        if (Number.isInteger(relatedActionId) && relatedActionId > 0) {
-            payload.related_action_id = relatedActionId;
+        const relatedActionId = Number(relatedActionVal);
+        const validRelatedActionId = Number.isInteger(relatedActionId) && relatedActionId > 0
+            ? relatedActionId
+            : null;
+
+        if (isEdit) {
+            const updatePayload = {
+                biz_date: bizDate,
+                amount,
+                asset_code: assetCode || null,
+                related_action_id: validRelatedActionId,
+                remark: remark || "股息红利税",
+            };
+            await fetchApiOrThrow(`/account/cash-flows/${dividendTaxModalState.flowId}?account_id=${accountId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updatePayload),
+            });
+            closeDividendTaxModal();
+            showToast("success", "股息红利税已修改");
+        } else {
+            const createPayload = {
+                flow_type: "DIVIDEND_TAX",
+                amount,
+                biz_date: bizDate,
+                remark: remark || "股息红利税",
+            };
+            if (assetCode) {
+                createPayload.asset_code = assetCode;
+            }
+            if (validRelatedActionId) {
+                createPayload.related_action_id = validRelatedActionId;
+            }
+            await fetchApiOrThrow(`/account/cash-flows?account_id=${accountId}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(createPayload),
+            });
+            closeDividendTaxModal();
+            showToast("success", "红利税已记录");
         }
 
-        await fetchApiOrThrow(`/account/cash-flows?account_id=${accountId}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-
-        closeDividendTaxModal();
-        showToast("success", "红利税已记录");
         loadPageData();
     } catch (err) {
         showToast("error", `红利税记录失败: ${err.message}`);

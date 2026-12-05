@@ -53,6 +53,10 @@ function setupGlobalActionBindings() {
                 e.preventDefault();
                 if (typeof switchTradeOrderSideFilter === 'function') switchTradeOrderSideFilter(actionEl.getAttribute('data-side'));
                 break;
+            case 'switch-cash-flow-type':
+                e.preventDefault();
+                if (typeof switchCashFlowTypeFilter === 'function') switchCashFlowTypeFilter(actionEl.getAttribute('data-flow-type'));
+                break;
             case 'switch-tab':
                 e.preventDefault();
                 const group = actionEl.getAttribute('data-group');
@@ -101,6 +105,24 @@ function setupGlobalActionBindings() {
             case 'submit-dividend-tax':
                 e.preventDefault();
                 if (typeof submitDividendTax === 'function') submitDividendTax();
+                break;
+            case 'edit-dividend-tax':
+                e.preventDefault();
+                if (typeof openDividendTaxEditModal === 'function') openDividendTaxEditModal(actionEl.getAttribute('data-id'));
+                break;
+            case 'cancel-dividend-tax':
+                e.preventDefault();
+                if (typeof cancelDividendTaxFlow === 'function') cancelDividendTaxFlow(actionEl.getAttribute('data-id'));
+                break;
+            case 'record-ca-dividend-tax':
+                e.preventDefault();
+                if (typeof openDividendTaxModal === 'function') {
+                    openDividendTaxModal({
+                        assetCode: actionEl.getAttribute('data-code') || '',
+                        assetName: actionEl.getAttribute('data-name') || '',
+                        relatedActionId: actionEl.getAttribute('data-action-id') || null,
+                    });
+                }
                 break;
             case 'edit-transaction':
                 e.preventDefault();

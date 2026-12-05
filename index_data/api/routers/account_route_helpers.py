@@ -75,7 +75,7 @@ def build_import_rebuild_response(result: dict[str, Any], dry_run: bool) -> Impo
 
 
 def resolve_account_validation_status(detail: str) -> int:
-    return 404 if detail == "账户不存在" else 400
+    return 404 if detail in {"账户不存在", "资金流水不存在"} else 400
 
 
 def resolve_cash_flow_account_id(

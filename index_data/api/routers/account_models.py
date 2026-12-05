@@ -161,6 +161,7 @@ class CashFlowCreateRequest(BaseModel):
     amount: float = Field(..., gt=0, description="金额，始终传正值")
     remark: str = Field("", description="备注")
     biz_date: Optional[str] = Field(None, description="业务日期 YYYY-MM-DD")
+    asset_code: Optional[str] = Field(None, description="关联股票代码（仅股息红利税可选填）")
     related_action_id: Optional[int] = Field(None, gt=0, description="关联企业事件 ID")
     adjust_direction: Optional[Literal["IN", "OUT"]] = Field(
         None,
@@ -177,11 +178,24 @@ class CashFlowResponse(BaseModel):
     flow_type: str
     direction: str
     amount: float
+    asset_code: Optional[str] = None
+    asset_name: Optional[str] = None
+    status: Optional[str] = "ACTIVE"
     remark: str
     source_type: Optional[str] = None
     source_ref_id: Optional[str] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
+
+
+class DividendTaxUpdateRequest(BaseModel):
+    """股息红利税修改请求"""
+
+    biz_date: str = Field(..., min_length=10, max_length=10, description="业务日期 YYYY-MM-DD")
+    amount: float = Field(..., gt=0, description="扣税金额，始终传正值")
+    asset_code: Optional[str] = Field(None, description="关联股票代码")
+    related_action_id: Optional[int] = Field(None, gt=0, description="关联现金分红企业事件 ID")
+    remark: str = Field("", description="备注")
 
 
 class OperationResponse(BaseModel):

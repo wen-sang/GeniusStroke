@@ -177,11 +177,13 @@ function updateTradeFeeFieldVisibility() {
     const showTax = isStock && state.tradeSide === 'sell';
     const transferGroup = document.getElementById('tradeTransferFeeGroup');
     const taxGroup = document.getElementById('tradeTaxInputGroup');
+    const dividendTaxHint = document.getElementById('tradeDividendTaxHint');
     const transferInput = document.getElementById('tradeTransferFee');
     const taxInput = document.getElementById('tradeTax');
 
     if (transferGroup) transferGroup.classList.toggle('hidden', !showTransferFee);
     if (taxGroup) taxGroup.classList.toggle('hidden', !showTax);
+    if (dividendTaxHint) dividendTaxHint.classList.toggle('hidden', !showTax);
     if (!showTransferFee && transferInput) transferInput.value = '0';
     if (!showTax && taxInput) taxInput.value = '';
 }

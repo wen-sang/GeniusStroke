@@ -671,6 +671,7 @@ account_cash_flow = Table(
     Column("flow_type", Text, nullable=False),
     Column("direction", Text, nullable=False, server_default=text("'IN'")),
     Column("amount", REAL, nullable=False),
+    Column("asset_code", Text),
     Column("status", Text, nullable=False, server_default=text("'ACTIVE'")),
     Column("remark", Text),
     Column("source_type", Text),
@@ -679,6 +680,7 @@ account_cash_flow = Table(
     Column("updated_at", Text, server_default=_LOCAL_NOW),
 )
 Index("idx_cash_flow_account_date", account_cash_flow.c.account_id, account_cash_flow.c.biz_date)
+Index("idx_cash_flow_account_asset", account_cash_flow.c.account_id, account_cash_flow.c.asset_code)
 Index("idx_cash_flow_source", account_cash_flow.c.source_type, account_cash_flow.c.source_ref_id)
 
 account_corporate_action = Table(

@@ -170,6 +170,15 @@ function getCorporateActionActionHtml(item) {
         const canCancel = children.some((child) => child.status === 'PENDING' || child.status === 'CONFIRMED');
         const actions = [];
         const bundle = escapeHtmlAttr(item.bundle_ref_id || '');
+        const confirmedCashChild = children.find(
+            (child) => child.action_type === 'CASH_DIVIDEND' && child.status === 'CONFIRMED'
+        );
+        if (confirmedCashChild) {
+            const actionIdAttr = escapeHtmlAttr(String(confirmedCashChild.action_id || confirmedCashChild.row_id || ''));
+            const codeAttr = escapeHtmlAttr(item.asset_code || '');
+            const nameAttr = escapeHtmlAttr(item.asset_name || '');
+            actions.push(`<a href="javascript:void(0)" data-action="record-ca-dividend-tax" data-code="${codeAttr}" data-name="${nameAttr}" data-action-id="${actionIdAttr}" style="color: var(--primary); text-decoration: none; font-size: 13px;">记股息税</a>`);
+        }
         if (canConfirm) {
             const label = item.status === 'PARTIAL' ? '重试确认' : '确认';
             actions.push(`<a href="javascript:void(0)" data-action="confirm-stock-ca-bundle" data-bundle="${bundle}" style="color: var(--primary); text-decoration: none; font-size: 13px;">${label}</a>`);
@@ -185,9 +194,18 @@ function getCorporateActionActionHtml(item) {
 
     const canEdit = item.status === 'PENDING';
     const canCancel = item.status === 'PENDING' || item.status === 'CONFIRMED';
-    if (!canEdit && !canCancel) return '--';
+    const canRecordStockDividendTax = item.action_type === 'CASH_DIVIDEND'
+        && item.status === 'CONFIRMED'
+        && (item.tax_mode === 'DEFERRED_STOCK_DIVIDEND' || Boolean(item.ex_date));
+    if (!canEdit && !canCancel && !canRecordStockDividendTax) return '--';
 
     const actions = [];
+    if (canRecordStockDividendTax) {
+        const actionIdAttr = escapeHtmlAttr(String(item.action_id || item.row_id || ''));
+        const codeAttr = escapeHtmlAttr(item.asset_code || '');
+        const nameAttr = escapeHtmlAttr(item.asset_name || '');
+        actions.push(`<a href="javascript:void(0)" data-action="record-ca-dividend-tax" data-code="${codeAttr}" data-name="${nameAttr}" data-action-id="${actionIdAttr}" style="color: var(--primary); text-decoration: none; font-size: 13px;">记股息税</a>`);
+    }
     if (canEdit) {
         actions.push(`<a href="javascript:void(0)" data-action="edit-ca" data-id="${item.row_id}" style="color: var(--primary); text-decoration: none; font-size: 13px;">修改</a>`);
     }
@@ -311,6 +329,9 @@ function loadTransactions(loadContext = null) {
     if (state.transactionSubTab === 'corporate_actions') {
         return loadCorporateActionRows(loadContext, false);
     }
+    if (state.transactionSubTab === 'cash_flows') {
+        return loadCashFlowRows(loadContext, false);
+    }
     return loadTradeOrders(loadContext, false);
 }
 
@@ -318,17 +339,23 @@ function switchTransactionTab(tabName, loadContext = null, { reload = true } = {
     state.transactionSubTab = tabName;
     if (typeof syncTabHash === 'function') syncTabHash();
     document.querySelectorAll('#transactionSubTabs .sub-tab-item').forEach((tab) => {
-        const isTarget = (tab.innerText === '交易记录' && tabName === 'trade_orders')
-            || (tab.innerText === '企业事件' && tabName === 'corporate_actions');
+        const isTarget = tab.dataset.tab
+            ? tab.dataset.tab === tabName
+            : (tab.innerText === '交易记录' && tabName === 'trade_orders')
+                || (tab.innerText === '企业事件' && tabName === 'corporate_actions')
+                || (tab.innerText === '资金流水' && tabName === 'cash_flows');
         tab.classList.toggle('active', isTarget);
         if (tab.hasAttribute('role')) tab.setAttribute('aria-selected', isTarget ? 'true' : 'false');
     });
     document.getElementById('transactions-orders-panel')?.classList.toggle('hidden', tabName !== 'trade_orders');
     document.getElementById('transactions-corporate-actions-panel')?.classList.toggle('hidden', tabName !== 'corporate_actions');
+    document.getElementById('transactions-cash-flows-panel')?.classList.toggle('hidden', tabName !== 'cash_flows');
     if (!reload) return;
     if (!state.currentAccount) return;
     if (tabName === 'corporate_actions') {
         loadCorporateActionRows(loadContext, false);
+    } else if (tabName === 'cash_flows') {
+        loadCashFlowRows(loadContext, false);
     } else {
         loadTradeOrders(loadContext, false);
     }
@@ -453,4 +480,143 @@ async function loadCorporateActionRows(loadContext = null, append = false) {
     renderTableRows(tbody, rowsHtml, append);
 
     state.corporateActions = displayItems.slice();
+}
+
+const VALID_CASH_FLOW_TYPE_FILTERS = ['ALL', 'DIVIDEND_TAX', 'DIVIDEND', 'DEPOSIT', 'WITHDRAW', 'ADJUST'];
+
+function getCashFlowTypeEmptyText(typeFilter) {
+    if (typeFilter === 'DIVIDEND_TAX') return '暂无股息红利税记录';
+    if (typeFilter === 'DIVIDEND') return '暂无分红入账记录';
+    if (typeFilter === 'DEPOSIT') return '暂无入金记录';
+    if (typeFilter === 'WITHDRAW') return '暂无出金记录';
+    if (typeFilter === 'ADJUST') return '暂无调账记录';
+    return '暂无资金流水记录';
+}
+
+function syncCashFlowTypeFilterUI() {
+    document.querySelectorAll('#cashFlowTypeFilter [data-flow-type]').forEach((button) => {
+        const isActive = button.dataset.flowType === state.cashFlowTypeFilter;
+        button.classList.toggle('active', isActive);
+        button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+}
+
+function switchCashFlowTypeFilter(typeFilter) {
+    if (!VALID_CASH_FLOW_TYPE_FILTERS.includes(typeFilter)) return;
+    if (state.cashFlowTypeFilter === typeFilter) return;
+    state.cashFlowTypeFilter = typeFilter;
+    syncCashFlowTypeFilterUI();
+    loadCurrentTabData();
+}
+
+window.switchCashFlowTypeFilter = switchCashFlowTypeFilter;
+
+function isStaleCashFlowLoad(loadContext, requestSeq, accountId, typeFilter) {
+    return requestSeq !== state.cashFlowsLoadSeq
+        || accountId !== state.currentAccount
+        || typeFilter !== state.cashFlowTypeFilter
+        || state.transactionSubTab !== 'cash_flows'
+        || isStaleContentLoad(loadContext, 'transactions');
+}
+
+function getCashFlowDirectionText(item) {
+    return item.direction === 'OUT' ? '流出' : '流入';
+}
+
+function getCashFlowSignedAmountHtml(item) {
+    const amount = Number(item.amount) || 0;
+    const isOut = item.direction === 'OUT';
+    const prefix = isOut ? '-' : '+';
+    const colorClass = (item.flow_type === 'DIVIDEND' && !isOut)
+        ? 'positive'
+        : (item.flow_type === 'DIVIDEND_TAX' && isOut ? 'negative' : '');
+    return `<td class="number ${colorClass}">${escapeHtml(`${prefix}${formatCurrency(amount)}`)}</td>`;
+}
+
+function getCashFlowRemarkText(item) {
+    const parts = [];
+    if (item.flow_type === 'DIVIDEND_TAX' && item.related_action_id) {
+        parts.push(`关联分红 #${item.related_action_id}`);
+    }
+    if (item.remark) {
+        parts.push(item.remark);
+    }
+    return parts.join('｜');
+}
+
+function getCashFlowActionHtml(item) {
+    if (item.editable_via === 'dividend_tax' && item.status === 'ACTIVE') {
+        const idAttr = escapeHtmlAttr(String(item.flow_id || item.row_id || ''));
+        return [
+            `<a href="javascript:void(0)" data-action="edit-dividend-tax" data-id="${idAttr}" style="color: var(--primary); text-decoration: none; font-size: 13px;">修改</a>`,
+            `<a href="javascript:void(0)" data-action="cancel-dividend-tax" data-id="${idAttr}" style="color: var(--color-danger); text-decoration: none; font-size: 13px;">作废</a>`,
+        ].join('<span style="margin: 0 6px; color: var(--border-color);">/</span>');
+    }
+    return '--';
+}
+
+async function loadCashFlowRows(loadContext = null, append = false) {
+    if (!state.currentAccount) return;
+    const requestContext = loadContext || createCurrentContentLoadContext('transactions');
+    if (isStaleContentLoad(requestContext, 'transactions')) return;
+
+    const tbody = document.querySelector('#transactions-cash-flows-panel tbody');
+    if (!tbody) return;
+    syncCashFlowTypeFilterUI();
+
+    const requestSeq = ++state.cashFlowsLoadSeq;
+    const accountId = state.currentAccount;
+    const typeFilter = state.cashFlowTypeFilter;
+    const page = append ? (listPaginationState.transaction_cash_flows.page + 1) : 1;
+    if (!append) {
+        resetPaginationState('transaction_cash_flows');
+        state.cashFlows = [];
+        renderTableSkeletonRows(tbody, 9);
+    } else {
+        setPaginationLoading('transaction_cash_flows', true);
+    }
+
+    const params = new URLSearchParams({
+        account_id: String(accountId),
+        page: String(page),
+        page_size: String(DEFAULT_PAGE_SIZE),
+    });
+    if (typeFilter !== 'ALL') params.set('flow_type', typeFilter);
+
+    const result = await fetchApi(`/account/cash-flows/page?${params.toString()}`);
+    if (isStaleCashFlowLoad(requestContext, requestSeq, accountId, typeFilter)) return;
+    if (!result) {
+        listPaginationState.transaction_cash_flows.loading = false;
+        updatePaginationUI('transaction_cash_flows');
+        if (!append) {
+            renderTableStatusRow(tbody, 9, getCashFlowTypeEmptyText(typeFilter), { padded: true });
+        }
+        return;
+    }
+
+    const items = applyPaginatedResult('transaction_cash_flows', result, append);
+    if (!append && items.length === 0) {
+        renderTableStatusRow(tbody, 9, getCashFlowTypeEmptyText(typeFilter), { padded: true });
+        return;
+    }
+
+    const rowsHtml = items.map((item) => {
+        const remarkText = getCashFlowRemarkText(item);
+        return `
+        <tr data-flow-id="${escapeHtmlAttr(String(item.flow_id || item.row_id || ''))}">
+            <td>${escapeHtml(item.biz_date || '--')}</td>
+            <td class="stock-code">${escapeHtml(item.asset_code || '--')}</td>
+            <td class="stock-name cell-name" title="${escapeHtmlAttr(item.asset_name || '')}">${escapeHtml(item.asset_name || '--')}</td>
+            <td>${escapeHtml(item.display_type || item.flow_type || '--')}</td>
+            <td>${escapeHtml(getCashFlowDirectionText(item))}</td>
+            ${getCashFlowSignedAmountHtml(item)}
+            <td class="center">${getCorporateActionStatusChip(item.status || 'ACTIVE')}</td>
+            <td class="transaction-remark-cell" title="${escapeHtmlAttr(remarkText)}">${remarkText ? escapeHtml(remarkText) : '--'}</td>
+            <td class="center">${getCashFlowActionHtml(item)}</td>
+        </tr>
+        `;
+    }).join('');
+
+    renderTableRows(tbody, rowsHtml, append);
+    state.cashFlows = listPaginationState.transaction_cash_flows.items.slice();
 }
