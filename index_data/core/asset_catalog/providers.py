@@ -8,12 +8,22 @@ from typing import Any, Iterable
 import requests
 
 from config.constants import DataSource
+from config.lixinren_endpoints import (
+    LIXINREN_ENDPOINT_CN_COMPANY_CATALOG,
+    LIXINREN_ENDPOINT_CN_FUND_CATALOG,
+    LIXINREN_ENDPOINT_CN_INDEX_CATALOG,
+    LIXINREN_ENDPOINT_HK_INDEX_CATALOG,
+    get_lixinren_endpoint,
+)
 from config.settings import (
     ASSET_CATALOG_REQUEST_TIMEOUT_SECONDS,
     TICKFLOW_MAX_RETRIES,
     TICKFLOW_TIMEOUT_SECONDS,
 )
-from core.datasource_credentials import datasource_credential_store
+from core.datasource_credentials import (
+    datasource_credential_store,
+    sanitize_secret_text,
+)
 from data_provider.tickflow_adapter import create_tickflow_client
 
 
@@ -22,29 +32,33 @@ LIXINREN_CATALOG_ENDPOINTS = (
         "cn_index",
         "大陆指数",
         "INDEX",
-        "https://open.lixinger.com/api/cn/index",
+        get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_INDEX_CATALOG),
         False,
+        LIXINREN_ENDPOINT_CN_INDEX_CATALOG,
     ),
     (
         "cn_fund",
         "大陆基金",
         "FUND",
-        "https://open.lixinger.com/api/cn/fund",
+        get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_FUND_CATALOG),
         True,
+        LIXINREN_ENDPOINT_CN_FUND_CATALOG,
     ),
     (
         "cn_company",
         "大陆股票",
         "STOCK",
-        "https://open.lixinger.com/api/cn/company",
+        get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_COMPANY_CATALOG),
         True,
+        LIXINREN_ENDPOINT_CN_COMPANY_CATALOG,
     ),
     (
         "hk_index",
         "港股指数",
         "INDEX",
-        "https://open.lixinger.com/api/hk/index",
+        get_lixinren_endpoint(LIXINREN_ENDPOINT_HK_INDEX_CATALOG),
         False,
+        LIXINREN_ENDPOINT_HK_INDEX_CATALOG,
     ),
 )
 
@@ -154,17 +168,32 @@ class TickFlowCatalogProvider(BaseCatalogProvider):
 
 class LixinrenCatalogProvider(BaseCatalogProvider):
     def __init__(self, token: str | None = None):
+        self.endpoint_tokens: dict[str, str] = {}
         if token is not None:
-            resolved_token = token.strip()
+            cleaned = token.strip()
+            if not cleaned:
+                raise ValueError("LIXINREN_TOKEN 未配置，无法同步理杏仁目录")
+            for _, _, _, _, _, slot_key in LIXINREN_CATALOG_ENDPOINTS:
+                self.endpoint_tokens[slot_key] = cleaned
+            self.token = cleaned
         else:
-            resolved_token = datasource_credential_store.resolve(
-                DataSource.LIXINREN,
-                "asset_catalog",
-                required=False,
-            ).token_value
-        self.token = resolved_token
-        if not self.token:
-            raise ValueError("LIXINREN_TOKEN 未配置，无法同步理杏仁目录")
+            for _, _, _, _, _, slot_key in LIXINREN_CATALOG_ENDPOINTS:
+                val = datasource_credential_store.resolve(
+                    DataSource.LIXINREN,
+                    slot_key,
+                    required=False,
+                ).token_value
+                if val:
+                    self.endpoint_tokens[slot_key] = val
+            self.token = next(iter(self.endpoint_tokens.values()), "")
+            if not self.token:
+                raise ValueError("LIXINREN_TOKEN 未配置，无法同步理杏仁目录")
+
+    def _get_slot_token(self, slot_key: str) -> str:
+        val = self.endpoint_tokens.get(slot_key, "").strip() or self.token
+        if not val:
+            raise ValueError(f"理杏仁目录接口 {slot_key} 未配置有效 API Key")
+        return val
 
     def fetch_catalog_items(self) -> list[dict]:
         items = []
@@ -174,11 +203,14 @@ class LixinrenCatalogProvider(BaseCatalogProvider):
             default_asset_type,
             url,
             paginated,
+            slot_key,
         ) in LIXINREN_CATALOG_ENDPOINTS:
+            slot_token = self._get_slot_token(slot_key)
             for raw in self._fetch_records(
                 url,
                 paginated,
                 page_index_start=0 if universe_id == "cn_company" else 1,
+                token=slot_token,
             ):
                 mapped = self._map_record(
                     raw=raw,
@@ -195,14 +227,15 @@ class LixinrenCatalogProvider(BaseCatalogProvider):
         url: str,
         paginated: bool,
         page_index_start: int = 1,
+        token: str | None = None,
     ) -> Iterable[dict]:
         if not paginated:
-            return _iter_records(self._request(url))
+            return _iter_records(self._request(url, token=token))
 
         records = []
         total = None
         for page_index in range(page_index_start, 1001):
-            payload = self._request_payload(url, {"pageIndex": page_index})
+            payload = self._request_payload(url, {"pageIndex": page_index}, token=token)
             if total is None:
                 total = _normalize_int(payload.get("total"))
             page_records = list(_iter_records(payload.get("data", [])))
@@ -213,11 +246,22 @@ class LixinrenCatalogProvider(BaseCatalogProvider):
                 break
         return records
 
-    def _request(self, url: str, extra_payload: dict | None = None) -> Any:
-        return self._request_payload(url, extra_payload).get("data", [])
+    def _request(
+        self,
+        url: str,
+        extra_payload: dict | None = None,
+        token: str | None = None,
+    ) -> Any:
+        return self._request_payload(url, extra_payload, token=token).get("data", [])
 
-    def _request_payload(self, url: str, extra_payload: dict | None = None) -> dict:
-        payload = {"token": self.token}
+    def _request_payload(
+        self,
+        url: str,
+        extra_payload: dict | None = None,
+        token: str | None = None,
+    ) -> dict:
+        req_token = (token or self.token).strip()
+        payload = {"token": req_token}
         if extra_payload:
             payload.update(extra_payload)
         for attempt in range(1, LIXINREN_CATALOG_REQUEST_MAX_ATTEMPTS + 1):
@@ -235,7 +279,11 @@ class LixinrenCatalogProvider(BaseCatalogProvider):
         payload = response.json()
         code = str(payload.get("code"))
         if code not in {"0", "1", "200"}:
-            raise RuntimeError(payload.get("message") or "理杏仁目录接口返回失败")
+            safe_msg = sanitize_secret_text(
+                str(payload.get("message") or "理杏仁目录接口返回失败"),
+                extra_secrets=[req_token],
+            )
+            raise RuntimeError(safe_msg)
         return payload
 
     def _map_record(

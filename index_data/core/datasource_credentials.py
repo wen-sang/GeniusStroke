@@ -14,6 +14,21 @@ from typing import Any, Callable, Iterable
 
 from config import settings
 from config.constants import DataInterface, DataSource
+from config.lixinren_endpoints import (
+    LIXINREN_ENDPOINT_CN_COMPANY_CATALOG,
+    LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR,
+    LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL,
+    LIXINREN_ENDPOINT_CN_FUND_CATALOG,
+    LIXINREN_ENDPOINT_CN_FUND_DAILY_BAR,
+    LIXINREN_ENDPOINT_CN_FUND_NET_VALUE,
+    LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE,
+    LIXINREN_ENDPOINT_CN_INDEX_CATALOG,
+    LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR,
+    LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL,
+    LIXINREN_ENDPOINT_HK_INDEX_CATALOG,
+    LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR,
+    LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL,
+)
 from utils.logger import logger
 
 CREDENTIAL_SCHEMA_VERSION = 1
@@ -61,6 +76,39 @@ class SlotSpec:
     token_slot_name: str
     requires_key: bool
     readonly_endpoints: tuple[str, ...] = ()
+    group_key: str = ""
+    group_label: str = ""
+
+
+# 旧版 4 个理杏仁大类槽位 -> 13 个细粒度独立接口槽位（用于无损兼容 v2.23.0 已落盘配置与旧调用别名）
+LIXINREN_LEGACY_SLOT_EXPANSION: dict[str, tuple[str, ...]] = {
+    DataInterface.DAILY_BAR: (
+        LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR,
+        LIXINREN_ENDPOINT_CN_FUND_DAILY_BAR,
+        LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR,
+        LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR,
+    ),
+    DataInterface.FUNDAMENTAL: (
+        LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL,
+        LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL,
+        LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL,
+    ),
+    DataInterface.NET_VALUE: (
+        LIXINREN_ENDPOINT_CN_FUND_NET_VALUE,
+        LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE,
+    ),
+    "asset_catalog": (
+        LIXINREN_ENDPOINT_CN_INDEX_CATALOG,
+        LIXINREN_ENDPOINT_CN_FUND_CATALOG,
+        LIXINREN_ENDPOINT_CN_COMPANY_CATALOG,
+        LIXINREN_ENDPOINT_HK_INDEX_CATALOG,
+    ),
+}
+
+LIXINREN_LEGACY_SLOT_DEFAULT_TARGET: dict[str, str] = {
+    legacy_key: children[0]
+    for legacy_key, children in LIXINREN_LEGACY_SLOT_EXPANSION.items()
+}
 
 
 @dataclass(frozen=True)
@@ -108,57 +156,147 @@ DATASOURCE_DEFINITIONS: tuple[DatasourceSpec, ...] = (
         ),
         interface_slots=(
             SlotSpec(
-                slot_key=DataInterface.DAILY_BAR,
-                label="日线行情",
-                description="A股指数/基金/股票与港股指数历史日线采集",
+                slot_key=LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR,
+                label="A 股指数日线行情",
+                description="A 股指数历史日线 K 线（如沪深300、中证500 等）",
                 env_var="LIXINREN_TOKEN_DAILY_BAR",
-                token_slot_name="LIXINREN_TOKEN_DAILY_BAR",
+                token_slot_name="LIXINREN_TOKEN_CN_INDEX_DAILY_BAR",
                 requires_key=True,
-                readonly_endpoints=(
-                    "cn/index/candlestick",
-                    "cn/fund/candlestick",
-                    "cn/company/candlestick",
-                    "hk/index/candlestick",
-                ),
+                readonly_endpoints=("cn/index/candlestick",),
+                group_key=DataInterface.DAILY_BAR,
+                group_label="日线行情",
             ),
             SlotSpec(
-                slot_key=DataInterface.FUNDAMENTAL,
-                label="基本面",
-                description="A股/港股指数与非金融公司估值基本面采集",
+                slot_key=LIXINREN_ENDPOINT_CN_FUND_DAILY_BAR,
+                label="A 股基金日线行情",
+                description="场内 ETF / LOF / 基金历史日线 K 线",
+                env_var="LIXINREN_TOKEN_DAILY_BAR",
+                token_slot_name="LIXINREN_TOKEN_CN_FUND_DAILY_BAR",
+                requires_key=True,
+                readonly_endpoints=("cn/fund/candlestick",),
+                group_key=DataInterface.DAILY_BAR,
+                group_label="日线行情",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR,
+                label="A 股股票日线行情",
+                description="沪深京 A 股个股历史日线 K 线（除权/复权）",
+                env_var="LIXINREN_TOKEN_DAILY_BAR",
+                token_slot_name="LIXINREN_TOKEN_CN_COMPANY_DAILY_BAR",
+                requires_key=True,
+                readonly_endpoints=("cn/company/candlestick",),
+                group_key=DataInterface.DAILY_BAR,
+                group_label="日线行情",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR,
+                label="港股指数日线行情",
+                description="恒生指数、恒生科技等港股指数历史日线 K 线",
+                env_var="LIXINREN_TOKEN_DAILY_BAR",
+                token_slot_name="LIXINREN_TOKEN_HK_INDEX_DAILY_BAR",
+                requires_key=True,
+                readonly_endpoints=("hk/index/candlestick",),
+                group_key=DataInterface.DAILY_BAR,
+                group_label="日线行情",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL,
+                label="A 股指数基本面",
+                description="A 股指数 PE / PB / 股息率等估值指标",
                 env_var="LIXINREN_TOKEN_FUNDAMENTAL",
-                token_slot_name="LIXINREN_TOKEN_FUNDAMENTAL",
+                token_slot_name="LIXINREN_TOKEN_CN_INDEX_FUNDAMENTAL",
                 requires_key=True,
-                readonly_endpoints=(
-                    "cn/index/fundamental",
-                    "hk/index/fundamental",
-                    "cn/company/fundamental/non_financial",
-                ),
+                readonly_endpoints=("cn/index/fundamental",),
+                group_key=DataInterface.FUNDAMENTAL,
+                group_label="估值基本面",
             ),
             SlotSpec(
-                slot_key=DataInterface.NET_VALUE,
-                label="基金净值",
-                description="场内/场外基金单位净值与累计净值采集",
+                slot_key=LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL,
+                label="港股指数基本面",
+                description="港股指数 PE / PB / 股息率等估值指标",
+                env_var="LIXINREN_TOKEN_FUNDAMENTAL",
+                token_slot_name="LIXINREN_TOKEN_HK_INDEX_FUNDAMENTAL",
+                requires_key=True,
+                readonly_endpoints=("hk/index/fundamental",),
+                group_key=DataInterface.FUNDAMENTAL,
+                group_label="估值基本面",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL,
+                label="A 股股票基本面（非金融）",
+                description="A 股非金融公司 PE-TTM / PB 等估值指标",
+                env_var="LIXINREN_TOKEN_FUNDAMENTAL",
+                token_slot_name="LIXINREN_TOKEN_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL",
+                requires_key=True,
+                readonly_endpoints=("cn/company/fundamental/non_financial",),
+                group_key=DataInterface.FUNDAMENTAL,
+                group_label="估值基本面",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_CN_FUND_NET_VALUE,
+                label="A 股基金单位净值",
+                description="基金每日单位净值采集",
                 env_var="LIXINREN_TOKEN_NET_VALUE",
-                token_slot_name="LIXINREN_TOKEN_NET_VALUE",
+                token_slot_name="LIXINREN_TOKEN_CN_FUND_NET_VALUE",
                 requires_key=True,
-                readonly_endpoints=(
-                    "cn/fund/net-value",
-                    "cn/fund/total-net-value",
-                ),
+                readonly_endpoints=("cn/fund/net-value",),
+                group_key=DataInterface.NET_VALUE,
+                group_label="基金净值",
             ),
             SlotSpec(
-                slot_key="asset_catalog",
-                label="标的目录同步",
-                description="外部标的池目录拉取（指数/基金/股票）",
-                env_var=None,
-                token_slot_name="LIXINREN_TOKEN_ASSET_CATALOG",
+                slot_key=LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE,
+                label="A 股基金累计净值",
+                description="基金每日累计净值采集",
+                env_var="LIXINREN_TOKEN_NET_VALUE",
+                token_slot_name="LIXINREN_TOKEN_CN_FUND_TOTAL_NET_VALUE",
                 requires_key=True,
-                readonly_endpoints=(
-                    "cn/index",
-                    "cn/fund",
-                    "cn/company",
-                    "hk/index",
-                ),
+                readonly_endpoints=("cn/fund/total-net-value",),
+                group_key=DataInterface.NET_VALUE,
+                group_label="基金净值",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_CN_INDEX_CATALOG,
+                label="A 股指数标的目录",
+                description="同步 A 股指数列表（用于搜索与自动补全）",
+                env_var=None,
+                token_slot_name="LIXINREN_TOKEN_CN_INDEX_CATALOG",
+                requires_key=True,
+                readonly_endpoints=("cn/index",),
+                group_key="asset_catalog",
+                group_label="标的目录同步",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_CN_FUND_CATALOG,
+                label="A 股基金标的目录",
+                description="同步 A 股基金列表（用于搜索与自动补全）",
+                env_var=None,
+                token_slot_name="LIXINREN_TOKEN_CN_FUND_CATALOG",
+                requires_key=True,
+                readonly_endpoints=("cn/fund",),
+                group_key="asset_catalog",
+                group_label="标的目录同步",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_CN_COMPANY_CATALOG,
+                label="A 股股票标的目录",
+                description="同步 A 股股票列表（用于搜索与自动补全）",
+                env_var=None,
+                token_slot_name="LIXINREN_TOKEN_CN_COMPANY_CATALOG",
+                requires_key=True,
+                readonly_endpoints=("cn/company",),
+                group_key="asset_catalog",
+                group_label="标的目录同步",
+            ),
+            SlotSpec(
+                slot_key=LIXINREN_ENDPOINT_HK_INDEX_CATALOG,
+                label="港股指数标的目录",
+                description="同步港股指数列表（用于搜索与自动补全）",
+                env_var=None,
+                token_slot_name="LIXINREN_TOKEN_HK_INDEX_CATALOG",
+                requires_key=True,
+                readonly_endpoints=("hk/index",),
+                group_key="asset_catalog",
+                group_label="标的目录同步",
             ),
         ),
     ),
@@ -407,6 +545,13 @@ class DatasourceCredentialStore:
                 iface_entries: dict[str, dict[str, str]] = {}
                 if isinstance(raw_ifaces, dict):
                     spec = DATASOURCE_SPEC_MAP[source_id]
+                    # 兼容 v2.23.0 已落盘的理杏仁 4 槽位旧配置：先展开旧大类键，再由显式细粒度键覆盖
+                    if source_id == DataSource.LIXINREN:
+                        for legacy_key, child_keys in LIXINREN_LEGACY_SLOT_EXPANSION.items():
+                            if legacy_key in raw_ifaces:
+                                normalized_legacy = _normalize_slot_entry(raw_ifaces[legacy_key])
+                                for child_key in child_keys:
+                                    iface_entries[child_key] = dict(normalized_legacy)
                     for iface_spec in spec.interface_slots:
                         if iface_spec.slot_key in raw_ifaces:
                             iface_entries[iface_spec.slot_key] = _normalize_slot_entry(
@@ -491,7 +636,13 @@ class DatasourceCredentialStore:
             token_value = global_val
             effective_source = global_source
         else:
-            iface_spec = spec.get_interface_slot(interface_type)
+            effective_slot_key = interface_type
+            if (
+                spec.source_id == DataSource.LIXINREN
+                and effective_slot_key in LIXINREN_LEGACY_SLOT_DEFAULT_TARGET
+            ):
+                effective_slot_key = LIXINREN_LEGACY_SLOT_DEFAULT_TARGET[effective_slot_key]
+            iface_spec = spec.get_interface_slot(effective_slot_key)
             if iface_spec is None:
                 raise DatasourceConfigValidationError(
                     "UNKNOWN_INTERFACE_SLOT",
@@ -507,7 +658,11 @@ class DatasourceCredentialStore:
                 iface_entry = _normalize_slot_entry(iface_entries.get(iface_spec.slot_key))
                 iface_val, iface_source = self._resolve_raw_slot(iface_entry, iface_spec)
                 if iface_val:
-                    token_slot_name = iface_spec.token_slot_name
+                    token_slot_name = (
+                        iface_spec.env_var
+                        if (iface_source == "env" and iface_spec.env_var)
+                        else iface_spec.token_slot_name
+                    )
                     token_value = iface_val
                     effective_source = iface_source
                 elif global_val:
@@ -570,7 +725,27 @@ class DatasourceCredentialStore:
             )
 
         existing_ifaces = dict(merged.get("interfaces") or {})
+        legacy_items: list[tuple[str, Any]] = []
+        direct_items: list[tuple[str, Any]] = []
         for slot_key, action_payload in interfaces.items():
+            if (
+                spec.source_id == DataSource.LIXINREN
+                and slot_key in LIXINREN_LEGACY_SLOT_EXPANSION
+            ):
+                legacy_items.append((slot_key, action_payload))
+            else:
+                direct_items.append((slot_key, action_payload))
+
+        for legacy_key, action_payload in legacy_items:
+            for child_key in LIXINREN_LEGACY_SLOT_EXPANSION[legacy_key]:
+                existing_slot = _normalize_slot_entry(existing_ifaces.get(child_key))
+                existing_ifaces[child_key] = _apply_slot_action(
+                    existing_slot,
+                    action_payload,
+                    field=f"interfaces.{legacy_key}",
+                )
+
+        for slot_key, action_payload in direct_items:
             iface_spec = spec.get_interface_slot(slot_key)
             if iface_spec is None:
                 raise DatasourceConfigValidationError(
@@ -613,7 +788,13 @@ class DatasourceCredentialStore:
     ) -> tuple[ResolvedCredential, bool]:
         """在内存中合并草稿并解析目标槽位将使用的凭据（绝不落盘、绝不改正式缓存）。"""
         spec = self._get_spec(source_id)
-        if target_slot != "global" and spec.get_interface_slot(target_slot) is None:
+        normalized_target = target_slot
+        if (
+            spec.source_id == DataSource.LIXINREN
+            and normalized_target in LIXINREN_LEGACY_SLOT_DEFAULT_TARGET
+        ):
+            normalized_target = LIXINREN_LEGACY_SLOT_DEFAULT_TARGET[normalized_target]
+        if normalized_target != "global" and spec.get_interface_slot(normalized_target) is None:
             raise DatasourceConfigValidationError(
                 "UNKNOWN_INTERFACE_SLOT",
                 "target_slot",
@@ -704,6 +885,8 @@ class DatasourceCredentialStore:
                     "env_has_value": env_has_val,
                     "requires_key": iface_spec.requires_key,
                     "readonly_endpoints": list(iface_spec.readonly_endpoints),
+                    "group_key": iface_spec.group_key,
+                    "group_label": iface_spec.group_label,
                 }
             )
 

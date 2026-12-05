@@ -9,15 +9,25 @@ import requests
 
 from config.constants import DataInterface, DataSource
 from config.lixinren_endpoints import (
+    LIXINREN_ENDPOINT_CN_COMPANY_CATALOG,
+    LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR,
+    LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL,
+    LIXINREN_ENDPOINT_CN_FUND_CATALOG,
+    LIXINREN_ENDPOINT_CN_FUND_DAILY_BAR,
     LIXINREN_ENDPOINT_CN_FUND_NET_VALUE,
+    LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE,
+    LIXINREN_ENDPOINT_CN_INDEX_CATALOG,
     LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR,
     LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL,
+    LIXINREN_ENDPOINT_HK_INDEX_CATALOG,
+    LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR,
+    LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL,
     get_lixinren_endpoint,
 )
 from core.datasource_credentials import sanitize_secret_text
 from data_provider import tickflow_adapter
 
-LIXINREN_CATALOG_PROBE_URL = "https://open.lixinger.com/api/hk/index"
+LIXINREN_CATALOG_PROBE_URL = get_lixinren_endpoint(LIXINREN_ENDPOINT_HK_INDEX_CATALOG)
 DEFAULT_PROBE_TIMEOUT_SECONDS = 10.0
 
 
@@ -34,14 +44,34 @@ def _probe_lixinren(
     timeout_seconds: float,
 ) -> dict[str, Any]:
     start_date, end_date = _recent_date_window(10)
-    scope_map = {
-        "global": "代表接口：大陆指数日线（验证全局 Key 鉴权与连通）",
-        DataInterface.DAILY_BAR: "日线行情接口（大陆指数日线）",
-        DataInterface.FUNDAMENTAL: "基本面接口（大陆指数基本面）",
-        DataInterface.NET_VALUE: "基金净值接口（单位净值）",
-        "asset_catalog": "标的目录接口（港股指数目录）",
+    # 兼容旧 4 个大类测试槽位名称，同时支持全部 13 个细粒度独立接口
+    legacy_alias_map = {
+        DataInterface.DAILY_BAR: LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR,
+        DataInterface.FUNDAMENTAL: LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL,
+        DataInterface.NET_VALUE: LIXINREN_ENDPOINT_CN_FUND_NET_VALUE,
+        "asset_catalog": LIXINREN_ENDPOINT_HK_INDEX_CATALOG,
     }
-    probe_scope = scope_map.get(target_slot, target_slot)
+    effective_slot = legacy_alias_map.get(target_slot, target_slot)
+
+    scope_map = {
+        "global": "代表接口：A 股指数日线（验证全局 Key 鉴权与连通）",
+        LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR: "A 股指数日线行情（cn/index/candlestick）",
+        LIXINREN_ENDPOINT_CN_FUND_DAILY_BAR: "A 股基金日线行情（cn/fund/candlestick）",
+        LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR: "A 股股票日线行情（cn/company/candlestick）",
+        LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR: "港股指数日线行情（hk/index/candlestick）",
+        LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL: "A 股指数基本面（cn/index/fundamental）",
+        LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL: "港股指数基本面（hk/index/fundamental）",
+        LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL: (
+            "A 股股票基本面·非金融（cn/company/fundamental/non_financial）"
+        ),
+        LIXINREN_ENDPOINT_CN_FUND_NET_VALUE: "A 股基金单位净值（cn/fund/net-value）",
+        LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE: "A 股基金累计净值（cn/fund/total-net-value）",
+        LIXINREN_ENDPOINT_CN_INDEX_CATALOG: "A 股指数标的目录（cn/index）",
+        LIXINREN_ENDPOINT_CN_FUND_CATALOG: "A 股基金标的目录（cn/fund）",
+        LIXINREN_ENDPOINT_CN_COMPANY_CATALOG: "A 股股票标的目录（cn/company）",
+        LIXINREN_ENDPOINT_HK_INDEX_CATALOG: "港股指数标的目录（hk/index）",
+    }
+    probe_scope = scope_map.get(effective_slot, target_slot)
 
     cleaned_token = (token_value or "").strip()
     if not cleaned_token:
@@ -54,7 +84,7 @@ def _probe_lixinren(
             "message": "理杏仁未配置有效 API Key，无法测试连接",
         }
 
-    if target_slot in ("global", DataInterface.DAILY_BAR):
+    if effective_slot in ("global", LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR):
         url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_INDEX_DAILY_BAR)
         payload = {
             "token": cleaned_token,
@@ -63,7 +93,34 @@ def _probe_lixinren(
             "startDate": start_date,
             "endDate": end_date,
         }
-    elif target_slot == DataInterface.FUNDAMENTAL:
+    elif effective_slot == LIXINREN_ENDPOINT_CN_FUND_DAILY_BAR:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_FUND_DAILY_BAR)
+        payload = {
+            "token": cleaned_token,
+            "stockCode": "510300",
+            "type": "normal",
+            "startDate": start_date,
+            "endDate": end_date,
+        }
+    elif effective_slot == LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR)
+        payload = {
+            "token": cleaned_token,
+            "stockCode": "600519",
+            "type": "ex_rights",
+            "startDate": start_date,
+            "endDate": end_date,
+        }
+    elif effective_slot == LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR)
+        payload = {
+            "token": cleaned_token,
+            "stockCode": "HSI",
+            "type": "normal",
+            "startDate": start_date,
+            "endDate": end_date,
+        }
+    elif effective_slot == LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL:
         url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL)
         payload = {
             "token": cleaned_token,
@@ -72,7 +129,25 @@ def _probe_lixinren(
             "startDate": start_date,
             "endDate": end_date,
         }
-    elif target_slot == DataInterface.NET_VALUE:
+    elif effective_slot == LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL)
+        payload = {
+            "token": cleaned_token,
+            "stockCodes": ["HSI"],
+            "metricsList": ["pe_ttm.mcw"],
+            "startDate": start_date,
+            "endDate": end_date,
+        }
+    elif effective_slot == LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL)
+        payload = {
+            "token": cleaned_token,
+            "stockCodes": ["600519"],
+            "metricsList": ["pe_ttm"],
+            "startDate": start_date,
+            "endDate": end_date,
+        }
+    elif effective_slot == LIXINREN_ENDPOINT_CN_FUND_NET_VALUE:
         url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_FUND_NET_VALUE)
         payload = {
             "token": cleaned_token,
@@ -80,8 +155,25 @@ def _probe_lixinren(
             "startDate": start_date,
             "endDate": end_date,
         }
-    elif target_slot == "asset_catalog":
-        url = LIXINREN_CATALOG_PROBE_URL
+    elif effective_slot == LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE)
+        payload = {
+            "token": cleaned_token,
+            "stockCode": "510300",
+            "startDate": start_date,
+            "endDate": end_date,
+        }
+    elif effective_slot == LIXINREN_ENDPOINT_CN_INDEX_CATALOG:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_INDEX_CATALOG)
+        payload = {"token": cleaned_token}
+    elif effective_slot == LIXINREN_ENDPOINT_CN_FUND_CATALOG:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_FUND_CATALOG)
+        payload = {"token": cleaned_token, "pageIndex": 1}
+    elif effective_slot == LIXINREN_ENDPOINT_CN_COMPANY_CATALOG:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_CN_COMPANY_CATALOG)
+        payload = {"token": cleaned_token, "pageIndex": 0}
+    elif effective_slot == LIXINREN_ENDPOINT_HK_INDEX_CATALOG:
+        url = get_lixinren_endpoint(LIXINREN_ENDPOINT_HK_INDEX_CATALOG)
         payload = {"token": cleaned_token}
     else:
         return {

@@ -38,6 +38,8 @@ class LixinrenAdapter(BaseDataProvider):
         endpoint_urls: Mapping[str, str],
         endpoint_keys: Sequence[str] | None = None,
         mode: str | None = None,
+        endpoint_tokens: Mapping[str, str] | None = None,
+        endpoint_token_slots: Mapping[str, str] | None = None,
     ):
         self.token = str(token).strip()
         self.interface_type = interface_type
@@ -48,6 +50,16 @@ class LixinrenAdapter(BaseDataProvider):
         }
         self.endpoint_keys = list(endpoint_keys or self.endpoint_urls.keys())
         self.mode = mode or ""
+        self.endpoint_tokens = {
+            str(key): str(value).strip()
+            for key, value in dict(endpoint_tokens or {}).items()
+            if str(value).strip()
+        }
+        self.endpoint_token_slots = {
+            str(key): str(value).strip()
+            for key, value in dict(endpoint_token_slots or {}).items()
+            if str(value).strip()
+        }
         if not self.token:
             raise ValueError("LIXINREN_TOKEN 未配置，无法初始化理杏仁适配器")
         if not self.endpoint_urls:
@@ -55,6 +67,21 @@ class LixinrenAdapter(BaseDataProvider):
         for key, url in self.endpoint_urls.items():
             if not url:
                 raise ValueError(f"理杏仁 endpoint 配置缺失或为空: {key}")
+
+    def _get_endpoint_token(self, endpoint_key: str | None = None) -> str:
+        if endpoint_key and endpoint_key in self.endpoint_tokens:
+            return self.endpoint_tokens[endpoint_key]
+        return self.token
+
+    def _get_endpoint_token_slot(self, endpoint_key: str | None = None) -> str:
+        if endpoint_key and endpoint_key in self.endpoint_token_slots:
+            return self.endpoint_token_slots[endpoint_key]
+        return self.token_slot_name
+
+    def _all_tokens(self) -> list[str]:
+        secrets = {self.token}
+        secrets.update(self.endpoint_tokens.values())
+        return [s for s in secrets if s]
 
     def _safe_payload(self, payload: Dict) -> Dict:
         safe_payload = dict(payload)
@@ -66,7 +93,7 @@ class LixinrenAdapter(BaseDataProvider):
         resolved_endpoint_key = endpoint_key or ",".join(self.endpoint_keys)
         return (
             f"interface={self.interface_type} "
-            f"token_slot={self.token_slot_name} "
+            f"token_slot={self._get_endpoint_token_slot(endpoint_key)} "
             f"mode={self.mode} "
             f"endpoint={resolved_endpoint_key}"
         )
@@ -107,7 +134,7 @@ class LixinrenAdapter(BaseDataProvider):
 
             try:
                 seg_data = self._do_request(url_kline, {
-                    "token": self.token,
+                    "token": self._get_endpoint_token(self.endpoint_keys[0]),
                     "stockCode": stock_code,
                     "type": req_type,
                     "startDate": s_str,
@@ -169,7 +196,7 @@ class LixinrenAdapter(BaseDataProvider):
         url_fundamental = self._get_single_endpoint_url()
 
         payload = {
-            "token": self.token,
+            "token": self._get_endpoint_token(self.endpoint_keys[0]),
             "stockCodes": stock_codes,
             "metricsList": metrics_list
         }
@@ -210,7 +237,7 @@ class LixinrenAdapter(BaseDataProvider):
         url_net_value = self._get_endpoint_url(LIXINREN_ENDPOINT_CN_FUND_NET_VALUE)
         
         payload = {
-            "token": self.token,
+            "token": self._get_endpoint_token(LIXINREN_ENDPOINT_CN_FUND_NET_VALUE),
             "stockCode": stock_code,
             "startDate": start_date
         }
@@ -243,7 +270,7 @@ class LixinrenAdapter(BaseDataProvider):
         )
         
         payload = {
-            "token": self.token,
+            "token": self._get_endpoint_token(LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE),
             "stockCode": stock_code,
             "startDate": start_date
         }
@@ -311,7 +338,7 @@ class LixinrenAdapter(BaseDataProvider):
 
         if resp.status_code != 200:
             if 400 <= resp.status_code < 500:
-                safe_body = sanitize_secret_text(resp.text, extra_secrets=[self.token])
+                safe_body = sanitize_secret_text(resp.text, extra_secrets=self._all_tokens())
                 logger.error(
                     f"HTTP {resp.status_code} Client Error "
                     f"{self._log_context(endpoint_key)} payload={safe_payload} "
@@ -331,7 +358,7 @@ class LixinrenAdapter(BaseDataProvider):
         if code_val not in ['1', '200', '0']:
             err_msg = sanitize_secret_text(
                 res_json.get('message', 'Unknown API Error'),
-                extra_secrets=[self.token],
+                extra_secrets=self._all_tokens(),
             )
             logger.error(
                 f"Lixinren API Error {self._log_context(endpoint_key)} "

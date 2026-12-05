@@ -76,6 +76,8 @@ def get_data_provider(
                     endpoint_urls=get_lixinren_endpoints(resolution.endpoint_keys),
                     endpoint_keys=resolution.endpoint_keys,
                     mode=resolution.mode,
+                    endpoint_tokens=resolution.endpoint_tokens,
+                    endpoint_token_slots=resolution.endpoint_token_slots,
                 )
                 _LIXINREN_ADAPTER_CACHE[cache_key] = adapter
             return adapter

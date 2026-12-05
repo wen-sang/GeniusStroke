@@ -3,7 +3,7 @@
 
 说明：
 1. 本文件只负责维护 endpoint key -> URL 的静态映射。
-2. token 与运行模式不在此文件维护，统一通过 .env 管理。
+2. token 与运行模式不在此文件维护，统一通过数据源凭据中心 / .env 管理。
 3. 修改本文件后需重启服务生效。
 """
 
@@ -20,6 +20,10 @@ LIXINREN_ENDPOINT_CN_INDEX_FUNDAMENTAL = "cn_index_fundamental"
 LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL = "hk_index_fundamental"
 LIXINREN_ENDPOINT_CN_FUND_NET_VALUE = "cn_fund_net_value"
 LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE = "cn_fund_total_net_value"
+LIXINREN_ENDPOINT_CN_INDEX_CATALOG = "cn_index_catalog"
+LIXINREN_ENDPOINT_CN_FUND_CATALOG = "cn_fund_catalog"
+LIXINREN_ENDPOINT_CN_COMPANY_CATALOG = "cn_company_catalog"
+LIXINREN_ENDPOINT_HK_INDEX_CATALOG = "hk_index_catalog"
 
 LIXINREN_ENDPOINTS = {
     # 中国区指数日行情接口
@@ -42,6 +46,14 @@ LIXINREN_ENDPOINTS = {
     LIXINREN_ENDPOINT_CN_FUND_NET_VALUE: "https://open.lixinger.com/api/cn/fund/net-value",
     # 中国区基金累计净值接口
     LIXINREN_ENDPOINT_CN_FUND_TOTAL_NET_VALUE: "https://open.lixinger.com/api/cn/fund/total-net-value",
+    # 中国区指数标的目录接口
+    LIXINREN_ENDPOINT_CN_INDEX_CATALOG: "https://open.lixinger.com/api/cn/index",
+    # 中国区基金标的目录接口
+    LIXINREN_ENDPOINT_CN_FUND_CATALOG: "https://open.lixinger.com/api/cn/fund",
+    # 中国区股票标的目录接口
+    LIXINREN_ENDPOINT_CN_COMPANY_CATALOG: "https://open.lixinger.com/api/cn/company",
+    # 香港区指数标的目录接口
+    LIXINREN_ENDPOINT_HK_INDEX_CATALOG: "https://open.lixinger.com/api/hk/index",
 }
 
 

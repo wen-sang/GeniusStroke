@@ -2590,6 +2590,57 @@
     gap: var(--space-sm);
 }
 
+.ds-interface-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ds-interface-group + .ds-interface-group {
+    margin-top: 6px;
+}
+
+.ds-interface-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding: 2px 2px 0;
+}
+
+.ds-interface-group-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.ds-interface-group-count {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    padding: 1px 6px;
+}
+
+.ds-interface-group-count[hidden] {
+    display: none;
+}
+
+.ds-interface-group-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.ds-interface-subtitle {
+    margin: 0;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+    word-break: break-word;
+}
+
 .ds-interface-row {
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);

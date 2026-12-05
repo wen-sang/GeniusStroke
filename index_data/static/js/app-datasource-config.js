@@ -543,6 +543,31 @@ function _dsUpdateDynamicTextOnly() {
                 : '恢复默认';
         }
     });
+
+    // 同步更新各分组「已独立配置 X/Y」计数
+    document.querySelectorAll('[data-ds-group-count]').forEach((badge) => {
+        const groupKey = badge.getAttribute('data-ds-group-count');
+        const groupSlots = (ds.interfaces || []).filter(
+            (item) => (item.group_key || '') === groupKey
+        );
+        if (draft.mode !== 'personalized') {
+            badge.hidden = true;
+            return;
+        }
+        badge.hidden = false;
+        const customCount = groupSlots.filter((item) => {
+            const sd = draft.interfaces[item.slot_key];
+            if (!sd) return false;
+            if (sd.action === 'set') return Boolean(sd.input.trim());
+            if (sd.action === 'empty') return false;
+            if (sd.action === 'inherit') return Boolean(item.env_has_value);
+            return (
+                item.override_state === 'set' ||
+                (item.override_state === 'inherit' && Boolean(item.env_has_value))
+            );
+        }).length;
+        badge.textContent = `已独立配置 ${customCount}/${groupSlots.length}`;
+    });
 }
 
 function _dsRenderAllTestResults() {
@@ -611,18 +636,21 @@ function renderDatasourceConfigModal() {
 
     const modeHint = document.getElementById('dsInterfacesModeHint');
     if (modeHint) {
+        const totalSlots = (ds.interfaces || []).length;
         modeHint.textContent =
             draft.mode === 'global'
-                ? '全局模式下所有接口共用上方全局 Key（可展开查看只读接口或单测连通性）'
-                : '按接口模式：展开任意接口可单独配置独立 Key，留空或改用全局 Key 时自动回退上方全局 Key';
+                ? `全局模式下，下方全部 ${totalSlots} 个接口共用上方全局 API Key（可展开查看接口路径或单测连通性）`
+                : '按接口配置模式：可为各独立接口分别设置专用 API Key，留空将自动回退使用上方全局 API Key';
     }
 
     const listEl = document.getElementById('dsInterfaceList');
     if (listEl) {
         listEl.innerHTML = '';
         const globalPreview = _dsComputeGlobalPreview(ds, draft);
+        const allSlots = ds.interfaces || [];
+        const hasGroups = allSlots.some((slot) => Boolean(slot.group_label));
 
-        (ds.interfaces || []).forEach((slot) => {
+        const buildSlotRow = (slot) => {
             const slotDraft = draft.interfaces[slot.slot_key];
             const row = document.createElement('div');
             row.className = 'ds-interface-row';
@@ -647,6 +675,20 @@ function renderDatasourceConfigModal() {
             titleLine.appendChild(nameSpan);
             titleLine.appendChild(dirtyPill);
 
+            info.appendChild(titleLine);
+
+            const subtitleParts = [];
+            if (slot.description) subtitleParts.push(slot.description);
+            if (Array.isArray(slot.readonly_endpoints) && slot.readonly_endpoints.length > 0) {
+                subtitleParts.push(slot.readonly_endpoints.join('、'));
+            }
+            if (subtitleParts.length > 0) {
+                const subLine = document.createElement('p');
+                subLine.className = 'ds-interface-subtitle';
+                subLine.textContent = subtitleParts.join(' · ');
+                info.appendChild(subLine);
+            }
+
             const statusLine = document.createElement('p');
             statusLine.className = 'ds-status-line';
             statusLine.setAttribute('data-ds-slot-status', 'true');
@@ -657,7 +699,6 @@ function renderDatasourceConfigModal() {
                 globalPreview
             );
 
-            info.appendChild(titleLine);
             info.appendChild(statusLine);
 
             const actions = document.createElement('div');
@@ -710,7 +751,7 @@ function renderDatasourceConfigModal() {
                 input.className = 'form-input ds-secret-input';
                 input.autocomplete = 'off';
                 input.spellcheck = false;
-                input.placeholder = '输入该接口独立 Key（留空保持当前配置）';
+                input.placeholder = '输入本接口专用 API Key（留空自动回退使用全局 API Key）';
                 input.value = slotDraft.input;
                 input.setAttribute('data-ds-slot-input', 'true');
                 input.addEventListener('input', (event) => {
@@ -797,8 +838,57 @@ function renderDatasourceConfigModal() {
             testResEl.hidden = true;
             row.appendChild(testResEl);
 
-            listEl.appendChild(row);
-        });
+            return row;
+        };
+
+        if (hasGroups) {
+            const grouped = [];
+            const groupMap = new Map();
+            allSlots.forEach((slot) => {
+                const gKey = slot.group_key || '_other';
+                const gLabel = slot.group_label || '其他接口';
+                if (!groupMap.has(gKey)) {
+                    const entry = { key: gKey, label: gLabel, slots: [] };
+                    groupMap.set(gKey, entry);
+                    grouped.push(entry);
+                }
+                groupMap.get(gKey).slots.push(slot);
+            });
+
+            grouped.forEach((group) => {
+                const groupEl = document.createElement('div');
+                groupEl.className = 'ds-interface-group';
+                groupEl.setAttribute('data-ds-group', group.key);
+
+                const headEl = document.createElement('div');
+                headEl.className = 'ds-interface-group-head';
+
+                const titleEl = document.createElement('span');
+                titleEl.className = 'ds-interface-group-title';
+                titleEl.textContent = `${group.label}（${group.slots.length} 个接口）`;
+
+                const countEl = document.createElement('span');
+                countEl.className = 'ds-interface-group-count';
+                countEl.setAttribute('data-ds-group-count', group.key);
+                countEl.hidden = draft.mode !== 'personalized';
+
+                headEl.appendChild(titleEl);
+                headEl.appendChild(countEl);
+                groupEl.appendChild(headEl);
+
+                const groupListEl = document.createElement('div');
+                groupListEl.className = 'ds-interface-group-list';
+                group.slots.forEach((slot) => {
+                    groupListEl.appendChild(buildSlotRow(slot));
+                });
+                groupEl.appendChild(groupListEl);
+                listEl.appendChild(groupEl);
+            });
+        } else {
+            allSlots.forEach((slot) => {
+                listEl.appendChild(buildSlotRow(slot));
+            });
+        }
     }
 
     _dsUpdateDynamicTextOnly();

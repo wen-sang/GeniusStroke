@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from config.constants import AssetType, DataInterface, DataSource
 from config.lixinren_endpoints import (
@@ -23,6 +23,9 @@ class LixinrenRouteResolution:
     token_value: str
     endpoint_keys: list[str]
     token_fingerprint: str = ""
+    endpoint_tokens: dict[str, str] = field(default_factory=dict)
+    endpoint_token_slots: dict[str, str] = field(default_factory=dict)
+    endpoint_fingerprints: dict[str, str] = field(default_factory=dict)
 
 
 def _resolve_endpoint_keys(
@@ -68,18 +71,37 @@ def resolve_lixinren_route(
     exchange: str | None = None,
     asset_type: str | None = None,
 ) -> LixinrenRouteResolution:
-    """解析理杏仁接口级 token 与 endpoint 路由（仅允许行情/基本面/净值三类接口）。"""
+    """解析理杏仁独立接口级 token 与 endpoint 路由（仅允许行情/基本面/净值三类采集接口）。"""
     endpoint_keys = _resolve_endpoint_keys(interface_type, exchange, asset_type)
-    cred = datasource_credential_store.resolve(
-        DataSource.LIXINREN,
-        interface_type,
-        required=True,
+    endpoint_tokens: dict[str, str] = {}
+    endpoint_token_slots: dict[str, str] = {}
+    endpoint_fingerprints: dict[str, str] = {}
+    first_cred = None
+
+    for endpoint_key in endpoint_keys:
+        cred = datasource_credential_store.resolve(
+            DataSource.LIXINREN,
+            endpoint_key,
+            required=True,
+        )
+        if first_cred is None:
+            first_cred = cred
+        endpoint_tokens[endpoint_key] = cred.token_value
+        endpoint_token_slots[endpoint_key] = cred.token_slot_name
+        endpoint_fingerprints[endpoint_key] = cred.fingerprint
+
+    assert first_cred is not None
+    combined_fingerprint = "|".join(
+        f"{k}:{endpoint_fingerprints[k]}" for k in endpoint_keys
     )
     return LixinrenRouteResolution(
-        mode=cred.mode,
+        mode=first_cred.mode,
         interface_type=interface_type,
-        token_slot_name=cred.token_slot_name,
-        token_value=cred.token_value,
+        token_slot_name=first_cred.token_slot_name,
+        token_value=first_cred.token_value,
         endpoint_keys=endpoint_keys,
-        token_fingerprint=cred.fingerprint,
+        token_fingerprint=combined_fingerprint,
+        endpoint_tokens=endpoint_tokens,
+        endpoint_token_slots=endpoint_token_slots,
+        endpoint_fingerprints=endpoint_fingerprints,
     )
