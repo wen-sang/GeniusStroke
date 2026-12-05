@@ -21,11 +21,22 @@ from api.routers import (
     stock_corporate_action,
     account_ledger,
 )
-from config.settings import APP_NAME, ENABLE_DATA_SYNC_API, ENV, HOST, PORT, RELOAD, VERSION
+from config.settings import (
+    APP_NAME,
+    ENABLE_DATASOURCE_CONFIG_API,
+    ENABLE_DATA_SYNC_API,
+    ENV,
+    HOST,
+    PORT,
+    RELOAD,
+    VERSION,
+)
 from utils.logger import configure_uvicorn_file_logging
 
 if ENABLE_DATA_SYNC_API:
     from api.routers import data_sync
+if ENABLE_DATASOURCE_CONFIG_API:
+    from api.routers import datasource_config
 
 # 创建 FastAPI 应用
 app = FastAPI(
@@ -50,6 +61,8 @@ app.include_router(stock_corporate_action.router)
 app.include_router(account_ledger.router)
 if ENABLE_DATA_SYNC_API:
     app.include_router(data_sync.router)
+if ENABLE_DATASOURCE_CONFIG_API:
+    app.include_router(datasource_config.router)
 
 # 获取项目根目录
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -80,4 +93,3 @@ if __name__ == "__main__":
     import uvicorn
     
     uvicorn.run(app, host=HOST, port=PORT, reload=RELOAD)
-

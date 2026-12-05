@@ -1,5 +1,6 @@
 import datetime
 import importlib
+import os
 import time
 import threading
 import re
@@ -8,21 +9,53 @@ from typing import Any
 
 import pandas as pd
 
+from config.constants import DataInterface, DataSource
 from config.settings import (
     TICKFLOW_ADJUST,
-    TICKFLOW_API_KEY,
     TICKFLOW_KLINE_COUNT_LIMIT,
     TICKFLOW_MAX_RETRIES,
     TICKFLOW_TIMEOUT_SECONDS,
     TICKFLOW_REALTIME_REQUEST_SLEEP_SECONDS,
     TICKFLOW_REALTIME_MAX_CODES_PER_REQUEST,
 )
+from core.datasource_credentials import datasource_credential_store
 from utils.exceptions import DataFetchError
 from utils.validators import validate_asset_code, validate_date_range
 from utils.logger import logger
 from .base import BaseDataProvider
 
 TICKFLOW_SYMBOL_PATTERN = re.compile(r"^\d{6}\.(SH|SZ|BJ)$")
+TICKFLOW_DEFAULT_FREE_BASE_URL = "https://free-api.tickflow.org"
+
+
+def create_tickflow_client(
+    api_key: str,
+    *,
+    timeout_seconds: float,
+    max_retries: int,
+) -> Any:
+    """统一创建 TickFlow 客户端；免费模式显式传入空字符串+免费基址，彻底避免回读环境变量旧 Key。"""
+    tickflow = importlib.import_module("tickflow")
+    tickflow_cls = getattr(tickflow, "TickFlow")
+    client_kwargs = {
+        "timeout": timeout_seconds,
+        "max_retries": max_retries,
+    }
+    cleaned_key = (api_key or "").strip()
+    if cleaned_key:
+        return tickflow_cls(
+            api_key=cleaned_key,
+            **client_kwargs,
+        )
+    free_base_url = (
+        os.environ.get("TICKFLOW_FREE_BASE_URL", "").strip()
+        or TICKFLOW_DEFAULT_FREE_BASE_URL
+    )
+    return tickflow_cls(
+        api_key="",
+        base_url=free_base_url,
+        **client_kwargs,
+    )
 
 
 @dataclass(frozen=True)
@@ -56,24 +89,48 @@ class TickFlowRealtimeLimiter:
                 self.sleeper(sleep_time)
             self._last_request_at = self.clock()
 
+
 tickflow_limiter = TickFlowRealtimeLimiter(TICKFLOW_REALTIME_REQUEST_SLEEP_SECONDS)
 
 
 class TickFlowAdapter(BaseDataProvider):
-    """TickFlow 日线采集适配器。"""
+    """TickFlow 日线与实时行情采集适配器。"""
 
     def __init__(
         self,
         client: Any | None = None,
         call_config: TickFlowCallConfig | None = None,
+        interface_type: str = DataInterface.DAILY_BAR,
+        api_key: str | None = None,
     ):
         self._client = client
+        self._injected_client = client is not None
+        self._client_lock = threading.RLock()
+        self._client_api_key: str | None = None
+        self.interface_type = interface_type
+        self._explicit_api_key = api_key
         self.call_config = call_config or TickFlowCallConfig(
             timeout_seconds=TICKFLOW_TIMEOUT_SECONDS,
             max_retries=TICKFLOW_MAX_RETRIES,
             adjust=TICKFLOW_ADJUST,
             count_limit=TICKFLOW_KLINE_COUNT_LIMIT,
         )
+
+    def _resolve_api_key(
+        self,
+        *,
+        interface_type: str | None = None,
+        api_key_override: str | None = None,
+    ) -> str:
+        if api_key_override is not None:
+            return api_key_override.strip()
+        if self._explicit_api_key is not None:
+            return self._explicit_api_key.strip()
+        return datasource_credential_store.resolve(
+            DataSource.TICKFLOW,
+            interface_type or self.interface_type,
+            required=False,
+        ).token_value
 
     def fetch_realtime(
         self,
@@ -85,8 +142,9 @@ class TickFlowAdapter(BaseDataProvider):
         """
         if not symbol_items:
             return {}
-            
-        if not TICKFLOW_API_KEY:
+
+        effective_key = self._resolve_api_key(interface_type="realtime")
+        if not self._injected_client and not effective_key:
             raise DataFetchError("TickFlow realtime requires TICKFLOW_API_KEY")
 
         symbols = []
@@ -103,22 +161,25 @@ class TickFlowAdapter(BaseDataProvider):
                 if not exchange:
                     continue
                 symbol = f"{asset_code}.{exchange}"
-            
+
             symbols.append(symbol)
             code_map[symbol] = asset_code
 
         if not symbols:
             return {}
-            
+
         chunk_size = TICKFLOW_REALTIME_MAX_CODES_PER_REQUEST
         result = {}
-        
+
         for i in range(0, len(symbols), chunk_size):
             chunk_symbols = symbols[i:i + chunk_size]
             tickflow_limiter.wait_turn()
 
             try:
-                raw_data = self._get_client().quotes.get(
+                raw_data = self._get_client(
+                    interface_type="realtime",
+                    api_key_override=effective_key,
+                ).quotes.get(
                     symbols=chunk_symbols,
                     as_dataframe=False
                 )
@@ -146,34 +207,34 @@ class TickFlowAdapter(BaseDataProvider):
                 items = [row.to_dict() for _, row in raw_data.iterrows()]
             else:
                 items = raw_data if isinstance(raw_data, list) else (raw_data.values() if isinstance(raw_data, dict) else [])
-            
+
             for q in items:
                 sym = q.get("symbol")
                 if not sym or sym not in code_map:
                     continue
                 asset_code = code_map[sym]
-                
+
                 last_price = q.get("last_price")
                 prev_close = q.get("prev_close")
                 ext = q.get("ext", {}) if isinstance(q.get("ext"), dict) else {}
-                
+
                 change_pct = ext.get("change_pct") if ext else q.get("ext.change_pct")
                 if change_pct is not None:
                     change_pct = change_pct * 100
                 elif last_price is not None and prev_close and float(prev_close) > 0:
                     change_pct = (last_price - prev_close) / float(prev_close) * 100
-                
+
                 quote_date = q.get("trade_date") or q.get("date") or q.get("timestamp")
                 if quote_date and isinstance(quote_date, (int, float)):
                     ts_val = float(quote_date)
                     if ts_val > 2e9:
                         ts_val /= 1000.0
                     quote_date = datetime.datetime.fromtimestamp(ts_val).strftime("%Y-%m-%d")
-                
+
                 asset_name = ext.get("name") if ext else q.get("ext.name")
                 if not asset_name:
                     asset_name = q.get("name")
-                
+
                 result[asset_code] = {
                     "symbol": sym,
                     "price": last_price,
@@ -185,7 +246,7 @@ class TickFlowAdapter(BaseDataProvider):
                     "change_pct": change_pct,
                     "quote_date": str(quote_date)[:10] if quote_date else None,
                 }
-        
+
         return result
 
     @staticmethod
@@ -249,9 +310,13 @@ class TickFlowAdapter(BaseDataProvider):
         exchange: str,
         start_date: str,
         end_date: str,
+        *,
+        api_key_override: str | None = None,
     ) -> dict[str, dict]:
         try:
-            raw_data = self._get_client().klines.get(
+            raw_data = self._get_client(
+                api_key_override=api_key_override,
+            ).klines.get(
                 f"{asset_code}.{exchange}",
                 period="1d",
                 start_time=self._to_epoch_ms(start_date),
@@ -338,30 +403,35 @@ class TickFlowAdapter(BaseDataProvider):
             df["volume"] = pd.to_numeric(df["volume"], errors="coerce") * 100
         return df
 
-    def _get_client(self) -> Any:
-        if self._client is None:
-            tickflow = importlib.import_module("tickflow")
-            tickflow_cls = getattr(tickflow, "TickFlow")
-            client_kwargs = {
-                "timeout": self.call_config.timeout_seconds,
-                "max_retries": self.call_config.max_retries,
-            }
-            if TICKFLOW_API_KEY:
-                self._client = tickflow_cls(
-                    api_key=TICKFLOW_API_KEY,
-                    **client_kwargs,
+    def _get_client(
+        self,
+        *,
+        interface_type: str | None = None,
+        api_key_override: str | None = None,
+    ) -> Any:
+        if self._injected_client:
+            return self._client
+        effective_key = self._resolve_api_key(
+            interface_type=interface_type,
+            api_key_override=api_key_override,
+        )
+        with self._client_lock:
+            if self._client is None or self._client_api_key != effective_key:
+                # 换 Key 时仅替换客户端引用，不强杀可能仍在执行中的旧连接
+                self._client = create_tickflow_client(
+                    effective_key,
+                    timeout_seconds=self.call_config.timeout_seconds,
+                    max_retries=self.call_config.max_retries,
                 )
-            else:
-                try:
-                    self._client = tickflow_cls.free(**client_kwargs)
-                except TypeError:
-                    self._client = tickflow_cls.free()
-        return self._client
+                self._client_api_key = effective_key
+            return self._client
 
     def close(self) -> None:
-        if self._client is not None and hasattr(self._client, "close"):
-            self._client.close()
-        self._client = None
+        with self._client_lock:
+            if self._client is not None and hasattr(self._client, "close"):
+                self._client.close()
+            self._client = None
+            self._client_api_key = None
 
     def __del__(self):
         try:

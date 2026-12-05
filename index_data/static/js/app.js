@@ -181,6 +181,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initCorporateActionModal();
     if (typeof initAssetManagerEvents === 'function') initAssetManagerEvents();
     await initDataSyncUI();
+    if (typeof initDatasourceConfigUI === 'function') await initDatasourceConfigUI();
     Object.keys(listPaginationState).forEach((key) => updatePaginationUI(key));
 
     // v2.5: 绑定表格行的排他选中高亮事件 (事件委托)

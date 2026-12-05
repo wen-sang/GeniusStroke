@@ -299,6 +299,7 @@ document.addEventListener('keydown', e => {
             return;
         }
         const escClosableModals = [
+            ['datasourceConfigModal', handleDatasourceConfigEscape],
             ['stockCorporateActionModal', closeStockCorporateActionModal],
             ['depositModal', closeDepositModal],
             ['withdrawModal', closeWithdrawModal],

@@ -46,7 +46,9 @@ class QuoteRefreshService:
         from data_provider.tickflow_adapter import TickFlowAdapter, tickflow_limiter
         from dao.meta_dao import meta_dao
 
-        self.tickflow_adapter = tickflow_adapter_inst or TickFlowAdapter()
+        self.tickflow_adapter = tickflow_adapter_inst or TickFlowAdapter(
+            interface_type="realtime"
+        )
         self.asset_meta_dao = asset_meta_dao_inst or meta_dao
         self.tickflow_limiter = tickflow_limiter
 

@@ -1,6 +1,9 @@
 # data_provider/__init__.py
+import threading
+
 from config.constants import DataSource
 from config.lixinren_endpoints import get_lixinren_endpoints
+from core.datasource_credentials import datasource_credential_store
 from .akshare_adapter import AkShareAdapter
 from .lixinren_adapter import LixinrenAdapter
 from .lixinren_resolver import resolve_lixinren_route
@@ -17,11 +20,16 @@ ADAPTER_REGISTRY = {
 }
 
 _LIXINREN_ADAPTER_CACHE = {}
+_LIXINREN_CACHE_LOCK = threading.RLock()
 
 
 def clear_data_provider_cache() -> None:
-    """清空 provider 缓存，便于测试和显式刷新。"""
-    _LIXINREN_ADAPTER_CACHE.clear()
+    """线程安全地清空 provider 缓存，便于配置热生效与测试刷新。"""
+    with _LIXINREN_CACHE_LOCK:
+        _LIXINREN_ADAPTER_CACHE.clear()
+
+
+datasource_credential_store.register_invalidation_hook(clear_data_provider_cache)
 
 
 def get_data_provider(
@@ -55,20 +63,24 @@ def get_data_provider(
             normalized_source_id,
             resolution.interface_type,
             resolution.token_slot_name,
+            resolution.token_fingerprint,
             tuple(resolution.endpoint_keys),
         )
-        if cache_key not in _LIXINREN_ADAPTER_CACHE:
-            _LIXINREN_ADAPTER_CACHE[cache_key] = adapter_cls(
-                token=resolution.token_value,
-                interface_type=resolution.interface_type,
-                token_slot_name=resolution.token_slot_name,
-                endpoint_urls=get_lixinren_endpoints(resolution.endpoint_keys),
-                endpoint_keys=resolution.endpoint_keys,
-                mode=resolution.mode,
-            )
-        return _LIXINREN_ADAPTER_CACHE[cache_key]
+        with _LIXINREN_CACHE_LOCK:
+            adapter = _LIXINREN_ADAPTER_CACHE.get(cache_key)
+            if adapter is None:
+                adapter = adapter_cls(
+                    token=resolution.token_value,
+                    interface_type=resolution.interface_type,
+                    token_slot_name=resolution.token_slot_name,
+                    endpoint_urls=get_lixinren_endpoints(resolution.endpoint_keys),
+                    endpoint_keys=resolution.endpoint_keys,
+                    mode=resolution.mode,
+                )
+                _LIXINREN_ADAPTER_CACHE[cache_key] = adapter
+            return adapter
 
-    # AkShare / efinance 等不需要 Token
+    # AkShare / efinance / TickFlow(内部支持热切换)
     return adapter_cls()
 
 # 导出 efinance 单例以便直接使用

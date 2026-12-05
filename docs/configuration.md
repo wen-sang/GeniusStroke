@@ -17,10 +17,11 @@ PORT=8002
 RELOAD=false
 ENABLE_IMPORT_REBUILD_API=false
 ENABLE_DATA_SYNC_API=false
+ENABLE_DATASOURCE_CONFIG_API=true
 MANAGEMENT_API_TOKEN=
 ```
 
-服务默认只监听 `127.0.0.1`。
+服务默认只监听 `127.0.0.1`。数据源配置管理接口同时限制仅允许本机回环地址访问（非本机请求返回 `403`）。
 
 ## 数据库与日志
 
@@ -32,9 +33,15 @@ LOG_DIR=../logs
 DB_NAME=GeniusStroke_v2.db
 ```
 
-## 外部数据源 Token
+## 外部数据源 API Key（界面配置优先）
 
-Token 相关变量默认留空：
+启动服务后，推荐直接点击页面右上角 **「数据源配置」** 管理理杏仁与 TickFlow 的全局及接口级 API Key：
+
+- 支持热生效，保存后立即生效，无需重启服务；
+- 密钥仅保存在本机 `data/datasource_credentials.json`（已被 `.gitignore` 忽略，不进入代码仓库，也不写入 `.db` 业务库）；
+- 支持手动点击「测试连接」验证单个接口连通性（保存前草稿也可先测）。
+
+`.env` 中的 Token 变量默认留空，仅作为可选回退层（界面配置优先级高于 `.env`）：
 
 ```env
 LIXINREN_MODE=global

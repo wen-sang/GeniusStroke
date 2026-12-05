@@ -17,6 +17,7 @@ from core.market_gap_fill.repair_service import market_gap_fill_repair_service
 from core.market_gap_fill.scanner import market_gap_scanner
 from core.market_gap_fill.governance import market_gap_fill_governance
 from dao.data_quality_dao import data_quality_dao
+from core.datasource_credentials import datasource_credential_store
 from dao.market_gap_fill_dao import market_gap_fill_dao
 from data_provider.tdx_vipdoc_provider import TdxPackageLockTimeout
 from data_provider.tdx_vipdoc_provider import TdxVipdocProvider
@@ -47,7 +48,8 @@ class MarketGapFillService:
                 max_retries=settings.TICKFLOW_GAP_FILL_MAX_RETRIES,
                 adjust="none",
                 count_limit=settings.TICKFLOW_KLINE_COUNT_LIMIT,
-            )
+            ),
+            interface_type="gap_fill",
         )
 
     def run(
@@ -546,14 +548,22 @@ class MarketGapFillService:
         elif result.deferred_task_count:
             result.status = GapFillRunStatus.COMPLETED_WITH_DEFERRED
 
-    def _tickflow_config_signature(self) -> str:
+    def _tickflow_config_signature(self, key_fingerprint: str | None = None) -> str:
+        resolved_fp = (
+            key_fingerprint
+            if key_fingerprint is not None
+            else datasource_credential_store.get_key_fingerprint(
+                "tickflow",
+                "gap_fill",
+            )
+        )
         value = "|".join(
             (
                 str(settings.TICKFLOW_GAP_FILL_TIMEOUT_SECONDS),
                 str(settings.TICKFLOW_GAP_FILL_MAX_RETRIES),
                 "none",
                 str(settings.TICKFLOW_KLINE_COUNT_LIMIT),
-                "key" if settings.TICKFLOW_API_KEY else "free",
+                resolved_fp,
             )
         )
         return hashlib.sha256(value.encode("utf-8")).hexdigest()

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 import re
 from datetime import date
 from abc import ABC, abstractmethod
@@ -11,11 +10,11 @@ import requests
 from config.constants import DataSource
 from config.settings import (
     ASSET_CATALOG_REQUEST_TIMEOUT_SECONDS,
-    LIXINREN_TOKEN,
-    TICKFLOW_API_KEY,
     TICKFLOW_MAX_RETRIES,
     TICKFLOW_TIMEOUT_SECONDS,
 )
+from core.datasource_credentials import datasource_credential_store
+from data_provider.tickflow_adapter import create_tickflow_client
 
 
 LIXINREN_CATALOG_ENDPOINTS = (
@@ -79,22 +78,16 @@ class TickFlowCatalogProvider(BaseCatalogProvider):
 
     def _get_client(self) -> Any:
         if self._client is None:
-            tickflow = importlib.import_module("tickflow")
-            tickflow_cls = getattr(tickflow, "TickFlow")
-            client_kwargs = {
-                "timeout": TICKFLOW_TIMEOUT_SECONDS,
-                "max_retries": TICKFLOW_MAX_RETRIES,
-            }
-            if TICKFLOW_API_KEY:
-                self._client = tickflow_cls(
-                    api_key=TICKFLOW_API_KEY,
-                    **client_kwargs,
-                )
-            else:
-                try:
-                    self._client = tickflow_cls.free(**client_kwargs)
-                except TypeError:
-                    self._client = tickflow_cls.free()
+            api_key = datasource_credential_store.resolve(
+                DataSource.TICKFLOW,
+                "asset_catalog",
+                required=False,
+            ).token_value
+            self._client = create_tickflow_client(
+                api_key,
+                timeout_seconds=TICKFLOW_TIMEOUT_SECONDS,
+                max_retries=TICKFLOW_MAX_RETRIES,
+            )
         return self._client
 
     def close(self) -> None:
@@ -161,7 +154,15 @@ class TickFlowCatalogProvider(BaseCatalogProvider):
 
 class LixinrenCatalogProvider(BaseCatalogProvider):
     def __init__(self, token: str | None = None):
-        self.token = (token if token is not None else LIXINREN_TOKEN).strip()
+        if token is not None:
+            resolved_token = token.strip()
+        else:
+            resolved_token = datasource_credential_store.resolve(
+                DataSource.LIXINREN,
+                "asset_catalog",
+                required=False,
+            ).token_value
+        self.token = resolved_token
         if not self.token:
             raise ValueError("LIXINREN_TOKEN 未配置，无法同步理杏仁目录")
 

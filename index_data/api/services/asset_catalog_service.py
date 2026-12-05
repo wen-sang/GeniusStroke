@@ -10,6 +10,7 @@ from config.settings import (
     ASSET_CATALOG_SYNC_TTL_SECONDS,
 )
 from core.asset_catalog.providers import get_catalog_provider
+from core.datasource_credentials import sanitize_secret_text
 from dao.asset_catalog_dao import asset_catalog_dao
 from utils.logger import logger
 
@@ -134,6 +135,7 @@ class AssetCatalogService:
             }
         except Exception as exc:
             finished_at = self._now()
+            safe_error = sanitize_secret_text(str(exc))
             asset_catalog_dao.finish_sync_log(
                 sync_id=sync_id,
                 status="failed",
@@ -142,7 +144,7 @@ class AssetCatalogService:
                 total_deactivated=0,
                 deactivation_skipped=True,
                 skip_reason="sync_failed",
-                error_message=str(exc),
+                error_message=safe_error,
                 finished_at=finished_at,
             )
             raise
@@ -164,11 +166,12 @@ class AssetCatalogService:
                 try:
                     results.append(self.sync_source(source_id))
                 except Exception as exc:
-                    logger.warning("目录同步失败 source_id=%s err=%s", source_id, exc)
+                    safe_error = sanitize_secret_text(str(exc))
+                    logger.warning("目录同步失败 source_id=%s err=%s", source_id, safe_error)
                     results.append({
                         "source_id": source_id,
                         "status": "failed",
-                        "error_message": str(exc),
+                        "error_message": safe_error,
                     })
             return results
 

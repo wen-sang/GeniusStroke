@@ -16,6 +16,7 @@ from config.settings import (
     LIXINREN_KLINE_PAGE_SLEEP,
     LIXINREN_RETRY_WAIT
 )
+from core.datasource_credentials import sanitize_secret_text
 from .base import BaseDataProvider
 from utils.logger import logger
 
@@ -310,12 +311,13 @@ class LixinrenAdapter(BaseDataProvider):
 
         if resp.status_code != 200:
             if 400 <= resp.status_code < 500:
+                safe_body = sanitize_secret_text(resp.text, extra_secrets=[self.token])
                 logger.error(
                     f"HTTP {resp.status_code} Client Error "
                     f"{self._log_context(endpoint_key)} payload={safe_payload} "
-                    f"body={resp.text}"
+                    f"body={safe_body}"
                 )
-                raise ValueError(f"Client Error {resp.status_code}: {resp.text}")
+                raise ValueError(f"Client Error {resp.status_code}: {safe_body}")
             
             logger.warning(
                 f"HTTP {resp.status_code} (Retrying...) "
@@ -327,7 +329,10 @@ class LixinrenAdapter(BaseDataProvider):
         code_val = str(res_json.get("code"))
 
         if code_val not in ['1', '200', '0']:
-            err_msg = res_json.get('message', 'Unknown API Error')
+            err_msg = sanitize_secret_text(
+                res_json.get('message', 'Unknown API Error'),
+                extra_secrets=[self.token],
+            )
             logger.error(
                 f"Lixinren API Error {self._log_context(endpoint_key)} "
                 f"message={err_msg} payload={safe_payload}"

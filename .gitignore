@@ -5,9 +5,11 @@ __pycache__/
 .pytest_cache/
 .venv/
 
-# 本地环境配置
+# 本地环境配置与数据源凭据（严禁上传）
 .env
 .env.local
+datasource_credentials.json
+*.credentials.json
 
 # 运行时数据
 data/

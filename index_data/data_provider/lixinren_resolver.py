@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from config.constants import AssetType, DataInterface
+from config.constants import AssetType, DataInterface, DataSource
 from config.lixinren_endpoints import (
     LIXINREN_ENDPOINT_CN_COMPANY_DAILY_BAR,
     LIXINREN_ENDPOINT_CN_COMPANY_FUNDAMENTAL_NON_FINANCIAL,
@@ -12,11 +12,7 @@ from config.lixinren_endpoints import (
     LIXINREN_ENDPOINT_HK_INDEX_DAILY_BAR,
     LIXINREN_ENDPOINT_HK_INDEX_FUNDAMENTAL,
 )
-from config.settings import (
-    get_lixinren_mode,
-    get_lixinren_token_by_slot,
-    get_lixinren_token_slot_name,
-)
+from core.datasource_credentials import datasource_credential_store
 
 
 @dataclass(frozen=True)
@@ -26,6 +22,7 @@ class LixinrenRouteResolution:
     token_slot_name: str
     token_value: str
     endpoint_keys: list[str]
+    token_fingerprint: str = ""
 
 
 def _resolve_endpoint_keys(
@@ -71,15 +68,18 @@ def resolve_lixinren_route(
     exchange: str | None = None,
     asset_type: str | None = None,
 ) -> LixinrenRouteResolution:
-    """解析理杏仁接口级 token 与 endpoint 路由。"""
-    mode = get_lixinren_mode()
-    token_slot_name = get_lixinren_token_slot_name(interface_type, mode=mode)
-    token_value = get_lixinren_token_by_slot(token_slot_name, required=True)
+    """解析理杏仁接口级 token 与 endpoint 路由（仅允许行情/基本面/净值三类接口）。"""
     endpoint_keys = _resolve_endpoint_keys(interface_type, exchange, asset_type)
+    cred = datasource_credential_store.resolve(
+        DataSource.LIXINREN,
+        interface_type,
+        required=True,
+    )
     return LixinrenRouteResolution(
-        mode=mode,
+        mode=cred.mode,
         interface_type=interface_type,
-        token_slot_name=token_slot_name,
-        token_value=token_value,
+        token_slot_name=cred.token_slot_name,
+        token_value=cred.token_value,
         endpoint_keys=endpoint_keys,
+        token_fingerprint=cred.fingerprint,
     )

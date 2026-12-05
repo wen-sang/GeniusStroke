@@ -39,6 +39,10 @@ LOG_DIR = pathlib.Path(os.getenv('LOG_DIR', str(PROJECT_ROOT / "logs")))
 DB_NAME = os.getenv('DB_NAME', "GeniusStroke_v2.db")
 DB_PATH = DATA_DIR / DB_NAME
 
+# 数据源 API Key 本地私有凭据文件（固定位于 DATA_DIR，不开放路径环境变量覆盖）
+DATASOURCE_CREDENTIALS_FILENAME = "datasource_credentials.json"
+DATASOURCE_CREDENTIALS_FILE = DATA_DIR / DATASOURCE_CREDENTIALS_FILENAME
+
 # 旧数据库路径 (用于迁移参考)
 DB_V1_PATH = DATA_DIR / "GeniusStroke.db"
 
@@ -53,7 +57,7 @@ for directory in [DATA_DIR, LOG_DIR]:
 # ==============================================================================
 ENV = os.getenv('ENV', 'development')
 APP_NAME = os.getenv('APP_NAME', 'GeniusStroke')
-VERSION = os.getenv('VERSION', '2.22.0').strip()
+VERSION = os.getenv('VERSION', '2.23.0').strip()
 DB_AUTO_SCHEMA = _get_bool_env('DB_AUTO_SCHEMA', ENV == 'development')
 
 # 服务器配置
@@ -63,6 +67,7 @@ RELOAD = os.getenv('RELOAD', 'true').lower() == 'true'
 DASHBOARD_URL = os.getenv('DASHBOARD_URL', f'http://localhost:{PORT}')
 ENABLE_IMPORT_REBUILD_API = _get_bool_env('ENABLE_IMPORT_REBUILD_API', ENV == 'development')
 ENABLE_DATA_SYNC_API = _get_bool_env('ENABLE_DATA_SYNC_API', False)
+ENABLE_DATASOURCE_CONFIG_API = _get_bool_env('ENABLE_DATASOURCE_CONFIG_API', True)
 MANAGEMENT_API_TOKEN = os.getenv('MANAGEMENT_API_TOKEN', '').strip()
 
 # 日志配置

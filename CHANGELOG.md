@@ -1,5 +1,16 @@
 # 变更记录
 
+## v2.23.0-public.1
+
+- 新增数据源 API Key 界面配置与热生效管理：
+  - 页面右上角新增「数据源配置」入口（支持理杏仁与 TickFlow 两个数据源），可在界面统一管理全局 Key 及各接口独立 Key（支持全局模式与按接口配置模式，按接口模式下留空槽位自动回退全局 Key）。
+  - 保存后立即在内存热生效，无需重启服务；采集热路径纯内存读取，不额外读盘或查库。
+  - 支持与 `.env` 平滑协同（界面配置优先，支持显式置空切回 TickFlow 免费模式或一键恢复默认继承环境配置），后端仅返回脱敏掩码，密钥保存在本机 `data/datasource_credentials.json`（已被 `.gitignore` 忽略，不进入代码仓库与业务数据库）。
+  - 支持单接口手动「测试连接」（支持保存前对草稿先行验活，不自动消耗额度），管理接口默认仅允许本机回环地址访问（非本机返回 `403`）。
+- 新增数据源配置管理接口：`GET /api/v1/datasource-config`、`PUT /api/v1/datasource-config/{source_id}`、`POST /api/v1/datasource-config/{source_id}/test`。
+- 公开版依赖补齐 `tickflow==0.1.21`，默认配置模板启用 `ENABLE_DATASOURCE_CONFIG_API=true`，同步更新配置说明文档。
+- 更新公开版代码基线至 v2.23.0。
+
 ## v2.22.0-public.1
 
 - 新增股息红利税记录与管理闭环：

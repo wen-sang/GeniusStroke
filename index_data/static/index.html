@@ -6,11 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GeniusStroke - 投资组合</title>
     <!-- 引入提取的 CSS -->
-    <link rel="stylesheet" href="/static/css/base.css?v=20261204-dividend-tax-r1">
-    <link rel="stylesheet" href="/static/css/layout.css?v=20261204-dividend-tax-r1">
-    <link rel="stylesheet" href="/static/css/components.css?v=20261204-dividend-tax-r1">
-    <link rel="stylesheet" href="/static/css/pages.css?v=20261204-dividend-tax-r1">
-    <link rel="stylesheet" href="/static/css/utilities.css?v=20261204-dividend-tax-r1">
+    <link rel="stylesheet" href="/static/css/base.css?v=20261205-datasource-config-r1">
+    <link rel="stylesheet" href="/static/css/layout.css?v=20261205-datasource-config-r1">
+    <link rel="stylesheet" href="/static/css/components.css?v=20261205-datasource-config-r1">
+    <link rel="stylesheet" href="/static/css/pages.css?v=20261205-datasource-config-r1">
+    <link rel="stylesheet" href="/static/css/utilities.css?v=20261205-datasource-config-r1">
 </head>
 
 <body>
@@ -19,6 +19,10 @@
         <div class="container navbar-content">
             <a href="#" class="logo">GeniusStroke</a>
             <div class="navbar-actions">
+                <button id="navDatasourceConfigBtn" class="ds-config-nav-btn" type="button" aria-label="数据源配置" title="数据源配置" hidden>
+                    <span class="ds-config-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span>
+                    <span class="ds-config-nav-label">数据源配置</span>
+                </button>
                 <button id="navSyncButton" class="sync-btn" type="button" aria-label="数据更新" aria-expanded="false" aria-controls="syncCard" hidden>
                     <span class="sync-btn-icon" id="navSyncBtnIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
                     <span class="sync-btn-label" id="navSyncBtnLabel">数据更新</span>
@@ -1647,6 +1651,79 @@
         </div>
     </div>
 
+    <!-- 数据源 API Key 配置弹窗 -->
+    <div id="datasourceConfigModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="datasourceConfigTitle">
+        <div class="modal-box ds-config-modal-box" data-prevent-close="true">
+            <div class="modal-header">
+                <h2 class="modal-title" id="datasourceConfigTitle">数据源配置</h2>
+                <button class="modal-close" id="dsConfigCloseBtn" type="button" aria-label="关闭">&times;</button>
+            </div>
+
+            <div id="dsConfigDiscardBanner" class="ds-discard-banner" role="alert" hidden>
+                <span class="ds-discard-text">当前数据源有未保存的修改，是否放弃？</span>
+                <div class="ds-discard-actions">
+                    <button type="button" class="ds-inline-btn" id="dsConfigDiscardKeepBtn">继续编辑</button>
+                    <button type="button" class="ds-inline-btn ds-inline-btn-danger" id="dsConfigDiscardConfirmBtn">放弃修改</button>
+                </div>
+            </div>
+
+            <div class="ds-config-tabs-bar">
+                <div class="sub-tabs" id="dsConfigSourceTabs" role="tablist" aria-label="数据源切换"></div>
+            </div>
+
+            <div class="modal-body ds-config-body" id="dsConfigBody">
+                <div id="dsConfigNoticeArea" class="ds-notice-area" hidden></div>
+
+                <div class="ds-source-meta">
+                    <p class="ds-source-desc" id="dsSourceDesc"></p>
+                    <div class="ds-mode-row" role="radiogroup" aria-label="运行模式">
+                        <span class="ds-mode-label">运行模式</span>
+                        <div class="ds-mode-segmented">
+                            <button type="button" class="ds-mode-btn" data-ds-mode="global" aria-pressed="true">全局 Key</button>
+                            <button type="button" class="ds-mode-btn" data-ds-mode="personalized" aria-pressed="false">按接口配置</button>
+                        </div>
+                    </div>
+                </div>
+
+                <section class="ds-section-card" aria-label="全局 API Key">
+                    <div class="ds-section-head">
+                        <span class="ds-section-title">全局 API Key</span>
+                        <span class="ds-dirty-pill" id="dsGlobalDirtyBadge" hidden>待保存</span>
+                    </div>
+                    <p class="ds-status-line" id="dsGlobalStatus">当前生效：--</p>
+                    <div class="ds-input-row">
+                        <div class="ds-secret-field">
+                            <input type="password" class="form-input ds-secret-input" id="dsGlobalInput" autocomplete="off" spellcheck="false" placeholder="输入新 API Key（留空保持当前配置）">
+                            <button type="button" class="ds-vis-btn" id="dsGlobalToggleVisBtn" aria-label="显示新输入内容" aria-pressed="false" title="显示/隐藏新输入内容">显示</button>
+                        </div>
+                        <button type="button" class="btn ds-test-btn" id="dsGlobalTestBtn">测试连接</button>
+                    </div>
+                    <div class="ds-slot-quick-actions">
+                        <button type="button" class="ds-link-btn" id="dsGlobalEmptyBtn">置空</button>
+                        <button type="button" class="ds-link-btn" id="dsGlobalInheritBtn" hidden>恢复默认</button>
+                    </div>
+                    <div class="ds-test-result" id="dsGlobalTestResult" role="status" aria-live="polite" hidden></div>
+                </section>
+
+                <section class="ds-section-card" aria-label="各接口 API Key">
+                    <div class="ds-section-head">
+                        <span class="ds-section-title">接口配置</span>
+                        <span class="ds-section-hint" id="dsInterfacesModeHint">全局模式下所有接口共用上方全局 Key</span>
+                    </div>
+                    <div class="ds-interface-list" id="dsInterfaceList"></div>
+                </section>
+            </div>
+
+            <div class="modal-footer ds-config-footer">
+                <span class="ds-footer-note">保存后立即生效（在途单次请求可能用原 Key 完成）；已启动的独立 CLI 沿用启动时配置；密钥仅存本机 data/。</span>
+                <div class="ds-footer-buttons">
+                    <button type="button" class="modal-btn-cancel" id="dsConfigCancelBtn">取消</button>
+                    <button type="button" class="modal-btn-confirm" id="dsConfigSaveBtn">保存配置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toasts -->
     <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
@@ -1654,7 +1731,7 @@
     <script src="/static/js/utils.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/quote-service.js?v=20261018-quote-chunk-r1"></script>
     <script src="/static/js/app-core.js?v=20261204-dividend-tax-r1"></script>
-    <script src="/static/js/app-ui.js?v=20261018-visual-debt-r2"></script>
+    <script src="/static/js/app-ui.js?v=20261205-datasource-config-r1"></script>
     <script src="/static/js/app-account.js?v=20261204-dividend-tax-r1"></script>
     <script src="/static/js/app-portfolio.js?v=20261204-dividend-tax-r1"></script>
     <script src="/static/js/app-trade-modal.js?v=20261204-dividend-tax-r1"></script>
@@ -1670,7 +1747,8 @@
     <script src="/static/js/gs-charts.js?v=20261118-trend-axis-labels-r1"></script>
     <script src="/static/js/app-overview.js?v=20261118-overview-month-to-date-r1"></script>
     <script src="/static/js/app-data-sync.js?v=20260717-refactor-r4"></script>
-    <script src="/static/js/app.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-datasource-config.js?v=20261205-datasource-config-r1"></script>
+    <script src="/static/js/app.js?v=20261205-datasource-config-r1"></script>
 </body>
 
 </html>

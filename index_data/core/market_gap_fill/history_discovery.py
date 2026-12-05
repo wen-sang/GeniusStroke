@@ -12,6 +12,8 @@ from dao.data_quality_dao import data_quality_dao
 from dao.market_gap_fill_dao import market_gap_fill_dao
 from dao.meta_dao import meta_dao
 from data_provider.tdx_vipdoc_provider import TdxVipdocProvider
+import inspect
+from core.datasource_credentials import datasource_credential_store
 from data_provider.tdx_vipdoc_provider import find_tdx_day_file
 from data_provider.tickflow_adapter import TickFlowAdapter
 from data_provider.tickflow_adapter import TickFlowCallConfig
@@ -41,7 +43,8 @@ class MarketHistoryDiscoveryService:
                 max_retries=settings.TICKFLOW_GAP_FILL_MAX_RETRIES,
                 adjust="none",
                 count_limit=settings.TICKFLOW_KLINE_COUNT_LIMIT,
-            )
+            ),
+            interface_type="gap_fill",
         )
 
     def run_tdx(
@@ -400,7 +403,13 @@ class MarketHistoryDiscoveryService:
                 ):
                     result["stop_reason"] = "TICKFLOW_DISCOVERY_LEASE_LOST"
                     break
-                reservation = self._reserve_tickflow_request(started)
+                # 绑定本次外部请求的凭据快照与熔断签名，避免在途旧 Key 401 误熔断新 Key
+                req_cred = datasource_credential_store.resolve("tickflow", "gap_fill")
+                req_sig = self._tickflow_config_signature(req_cred.fingerprint)
+                reservation = self._reserve_tickflow_request(
+                    started,
+                    config_signature=req_sig,
+                )
                 if not reservation["reserved"]:
                     result["pending_assets"] += 1
                     result["stop_reason"] = reservation["reason"]
@@ -408,17 +417,18 @@ class MarketHistoryDiscoveryService:
 
                 result["requested_assets"] += 1
                 try:
-                    response = self.tickflow_adapter.fetch_daily_range(
+                    response = self._call_fetch_daily_range(
                         asset_code=asset["asset_code"],
                         exchange=catalog["exchange"],
                         start_date=settings.DATA_COLLECTION_DEFAULT_START_DATE,
                         end_date=target_date,
+                        api_key_override=req_cred.token_value,
                     )
                 except TickFlowGapFillError as exc:
                     tickflow_gap_fill_runtime_dao.record_error(
                         exc.category,
                         self._now_text(microseconds=True),
-                        self._tickflow_config_signature(),
+                        req_sig,
                     )
                     self._save_tickflow_state(
                         asset,
@@ -583,7 +593,50 @@ class MarketHistoryDiscoveryService:
             ),
         )
 
-    def _reserve_tickflow_request(self, started: float) -> dict:
+    def _call_fetch_daily_range(
+        self,
+        *,
+        asset_code: str,
+        exchange: str,
+        start_date: str,
+        end_date: str,
+        api_key_override: str,
+    ) -> dict:
+        fn = self.tickflow_adapter.fetch_daily_range
+        try:
+            sig = inspect.signature(fn)
+            supports_override = "api_key_override" in sig.parameters or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD
+                for p in sig.parameters.values()
+            )
+        except (TypeError, ValueError):
+            supports_override = False
+        if supports_override:
+            return fn(
+                asset_code=asset_code,
+                exchange=exchange,
+                start_date=start_date,
+                end_date=end_date,
+                api_key_override=api_key_override,
+            )
+        return fn(
+            asset_code=asset_code,
+            exchange=exchange,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+    def _reserve_tickflow_request(
+        self,
+        started: float,
+        *,
+        config_signature: str | None = None,
+    ) -> dict:
+        resolved_sig = (
+            config_signature
+            if config_signature is not None
+            else self._tickflow_config_signature()
+        )
         while True:
             if (
                 self.clock() - started
@@ -593,7 +646,7 @@ class MarketHistoryDiscoveryService:
             reservation = tickflow_gap_fill_runtime_dao.reserve_request_start(
                 now_text=self._now_text(microseconds=True),
                 interval_seconds=settings.TICKFLOW_GAP_FILL_SLEEP_SECONDS,
-                config_signature=self._tickflow_config_signature(),
+                config_signature=resolved_sig,
             )
             if reservation.get("breaker_open"):
                 return {
@@ -612,13 +665,22 @@ class MarketHistoryDiscoveryService:
             self.sleeper(wait_seconds)
 
     @staticmethod
-    def _tickflow_config_signature() -> str:
+    def _tickflow_config_signature(key_fingerprint: str | None = None) -> str:
+        resolved_fp = (
+            key_fingerprint
+            if key_fingerprint is not None
+            else datasource_credential_store.get_key_fingerprint(
+                "tickflow",
+                "gap_fill",
+            )
+        )
         return "|".join(
             (
                 str(settings.TICKFLOW_GAP_FILL_TIMEOUT_SECONDS),
                 str(settings.TICKFLOW_GAP_FILL_MAX_RETRIES),
                 "none",
                 str(settings.TICKFLOW_KLINE_COUNT_LIMIT),
+                resolved_fp,
             )
         )
 

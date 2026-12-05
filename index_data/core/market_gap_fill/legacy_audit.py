@@ -12,6 +12,8 @@ from typing import Callable
 from config import settings
 from config.constants import AssetType
 from core.market_gap_fill.catalog import get_tickflow_catalog_evidence
+import inspect
+from core.datasource_credentials import datasource_credential_store
 from core.market_gap_fill.models import GapFillConfirmationCode
 from dao.market_gap_fill_audit_dao import market_gap_fill_audit_dao
 from dao.market_gap_fill_dao import market_gap_fill_dao
@@ -44,7 +46,8 @@ class LegacyGapFillAuditService:
                 max_retries=0,
                 adjust="none",
                 count_limit=settings.TICKFLOW_KLINE_COUNT_LIMIT,
-            )
+            ),
+            interface_type="gap_fill",
         )
         self.wall_clock = wall_clock
         self.clock = clock
@@ -116,7 +119,17 @@ class LegacyGapFillAuditService:
                         < settings.TICKFLOW_GAP_FILL_MAX_SECONDS
                     )
                     if should_request:
-                        reservation = self._reserve_request(started)
+                        req_cred = datasource_credential_store.resolve(
+                            "tickflow",
+                            "gap_fill",
+                        )
+                        req_sig = self._tickflow_config_signature(
+                            req_cred.fingerprint
+                        )
+                        reservation = self._reserve_request(
+                            started,
+                            config_signature=req_sig,
+                        )
                         if reservation:
                             tickflow_requests += 1
                             tickflow = self._fetch_tickflow(
@@ -126,6 +139,8 @@ class LegacyGapFillAuditService:
                                     task["missing_date"]
                                     for task in asset_tasks
                                 ),
+                                api_key_override=req_cred.token_value,
+                                config_signature=req_sig,
                             )
                     market_dates = market_gap_fill_dao.get_market_dates(
                         asset_code
@@ -222,19 +237,48 @@ class LegacyGapFillAuditService:
         asset_code: str,
         exchange: str,
         end_date: str,
+        *,
+        api_key_override: str | None = None,
+        config_signature: str | None = None,
     ) -> dict:
+        if api_key_override is None or config_signature is None:
+            req_cred = datasource_credential_store.resolve("tickflow", "gap_fill")
+            if api_key_override is None:
+                api_key_override = req_cred.token_value
+            if config_signature is None:
+                config_signature = self._tickflow_config_signature(
+                    req_cred.fingerprint
+                )
         try:
-            response = self.tickflow_adapter.fetch_daily_range(
-                asset_code=asset_code,
-                exchange=exchange,
-                start_date=settings.DATA_COLLECTION_DEFAULT_START_DATE,
-                end_date=end_date,
-            )
+            fn = self.tickflow_adapter.fetch_daily_range
+            try:
+                sig = inspect.signature(fn)
+                supports_override = "api_key_override" in sig.parameters or any(
+                    p.kind == inspect.Parameter.VAR_KEYWORD
+                    for p in sig.parameters.values()
+                )
+            except (TypeError, ValueError):
+                supports_override = False
+            if supports_override:
+                response = fn(
+                    asset_code=asset_code,
+                    exchange=exchange,
+                    start_date=settings.DATA_COLLECTION_DEFAULT_START_DATE,
+                    end_date=end_date,
+                    api_key_override=api_key_override,
+                )
+            else:
+                response = fn(
+                    asset_code=asset_code,
+                    exchange=exchange,
+                    start_date=settings.DATA_COLLECTION_DEFAULT_START_DATE,
+                    end_date=end_date,
+                )
         except TickFlowGapFillError as exc:
             tickflow_gap_fill_runtime_dao.record_error(
                 exc.category,
                 self._now_text(microseconds=True),
-                "legacy-audit-v1",
+                config_signature,
             )
             return {
                 "status": "error",
@@ -257,12 +301,22 @@ class LegacyGapFillAuditService:
             },
         }
 
-    def _reserve_request(self, started: float) -> bool:
+    def _reserve_request(
+        self,
+        started: float,
+        *,
+        config_signature: str | None = None,
+    ) -> bool:
+        resolved_sig = (
+            config_signature
+            if config_signature is not None
+            else self._tickflow_config_signature()
+        )
         while self.clock() - started < settings.TICKFLOW_GAP_FILL_MAX_SECONDS:
             reservation = tickflow_gap_fill_runtime_dao.reserve_request_start(
                 now_text=self._now_text(microseconds=True),
                 interval_seconds=settings.TICKFLOW_GAP_FILL_SLEEP_SECONDS,
-                config_signature="legacy-audit-v1",
+                config_signature=resolved_sig,
             )
             if reservation.get("breaker_open"):
                 return False
@@ -276,6 +330,27 @@ class LegacyGapFillAuditService:
                 return False
             self.sleeper(wait_seconds)
         return False
+
+    @staticmethod
+    def _tickflow_config_signature(key_fingerprint: str | None = None) -> str:
+        resolved_fp = (
+            key_fingerprint
+            if key_fingerprint is not None
+            else datasource_credential_store.get_key_fingerprint(
+                "tickflow",
+                "gap_fill",
+            )
+        )
+        return "|".join(
+            (
+                "legacy-audit-v1",
+                str(settings.TICKFLOW_GAP_FILL_TIMEOUT_SECONDS),
+                "0",
+                "none",
+                str(settings.TICKFLOW_KLINE_COUNT_LIMIT),
+                resolved_fp,
+            )
+        )
 
     def _now_text(self, microseconds: bool = False) -> str:
         timespec = "microseconds" if microseconds else "seconds"
