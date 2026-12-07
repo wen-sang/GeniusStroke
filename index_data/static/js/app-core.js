@@ -51,6 +51,8 @@ const state = {
     accountModalMode: null,
     tradeSide: 'buy', // buy, sell
     tradeAssetType: null,
+    tradeAvailableVolume: null,
+    tradeAvailabilitySeq: 0,
     editTradeAssetType: null,
     currentStock: null,
     summaryLoadSeq: 0,

@@ -12,6 +12,7 @@ from statistics import pstdev
 from typing import Dict, List, Optional, Tuple
 
 from core.trade.history_rebuild_calculator import AccountHistoryRebuildCalculator
+from core.trade.rebuild_service import account_rebuild_service
 from dao.account_history_dao import account_history_dao
 from dao.cash_flow_dao import cash_flow_dao
 from dao.trade_dao import trade_dao
@@ -37,6 +38,7 @@ class AccountPerformanceService:
         segment_rows = self._current_segment_rows(history_rows)
         segment_start_date = segment_rows[0]["trade_date"] if segment_rows else None
         sell_orders = trade_dao.list_performance_sell_orders(account_id, start_date=segment_start_date)
+        self._enrich_sell_holding_days(account_id, sell_orders)
         total_trade_count = trade_dao.count_performance_trades(account_id, start_date=segment_start_date)
         trade_quality = self._calculate_trade_quality(sell_orders)
 
@@ -146,6 +148,7 @@ class AccountPerformanceService:
         sell_orders = trade_dao.list_performance_sell_orders(
             account_id, start_date=segment_start_date, end_date=end_date
         )
+        self._enrich_sell_holding_days(account_id, sell_orders)
         cash_flows = cash_flow_dao.list_cash_flows(
             account_id, start_date=segment_start_date, end_date=end_date, limit=100000
         )
@@ -525,9 +528,25 @@ class AccountPerformanceService:
             "expectancy": expectancy,
         }
 
+    def _enrich_sell_holding_days(self, account_id: int, sell_orders: List[Dict]) -> None:
+        missing = [
+            order for order in sell_orders
+            if "link_order_id" in order and order["link_order_id"] is None
+            and order.get("buy_trade_time") is None and order.get("holding_days") is None
+            and order.get("order_id") is not None
+        ]
+        if missing:
+            days = account_rebuild_service.get_replayed_sell_holding_days(account_id)
+            for order in missing:
+                order["holding_days"] = days.get(order["order_id"])
+
     def _calculate_average_holding_days(self, sell_orders: List[Dict]) -> Optional[float]:
         holding_days = []
         for order in sell_orders:
+            days = order.get("holding_days")
+            if isinstance(days, (int, float)) and isfinite(days) and days >= 0:
+                holding_days.append(days)
+                continue
             sell_date = self._parse_order_date(order.get("trade_time"))
             buy_date = self._parse_order_date(order.get("buy_trade_time"))
             if sell_date is None or buy_date is None:

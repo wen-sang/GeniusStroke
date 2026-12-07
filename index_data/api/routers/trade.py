@@ -32,7 +32,8 @@ class BuyRequest(BaseModel):
 
 class SellRequest(BaseModel):
     """卖出请求"""
-    link_order_id: int = Field(..., description="关联买单ID")
+    code: Optional[str] = Field(None, description="资产代码（未指定批次时必填）")
+    link_order_id: Optional[int] = Field(None, description="关联买单ID")
     trade_date: date = Field(..., description="成交日期")
     price: float = Field(..., gt=0, description="成交价格")
     volume: float = Field(..., gt=0, description="成交数量")
@@ -179,11 +180,12 @@ async def sell_order(
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """
-    卖出下单（指定批次）
+    卖出下单（按标的 FIFO 核销，支持指定买入批次）
     """
     try:
         order = trade_service.sell(
             account_id=account_id,
+            asset_code=req.code,
             link_order_id=req.link_order_id,
             trade_date=req.trade_date.isoformat(),
             price=req.price,
@@ -210,16 +212,18 @@ async def sell_order(
         )
     except ValidationError as e:
         raise_validation_http_error(
-            "卖出参数校验失败 account_id=%s link_order_id=%s detail=%s",
+            "卖出参数校验失败 account_id=%s code=%s link_order_id=%s detail=%s",
             e,
             account_id,
+            req.code,
             req.link_order_id,
         )
     except Exception:
         raise_internal_http_error(
-            "卖出下单失败 account_id=%s link_order_id=%s",
+            "卖出下单失败 account_id=%s code=%s link_order_id=%s",
             "下单失败",
             account_id,
+            req.code,
             req.link_order_id,
         )
 

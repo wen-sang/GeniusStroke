@@ -2805,3 +2805,23 @@
     }
 }
 
+
+.trade-sell-available {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.trade-sell-all-btn {
+    padding: 0;
+    margin-left: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+}
+
+.trade-sell-all-btn:hover {
+    color: var(--primary-hover);
+}

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Dict, List, Optional
 
 from utils.validators import ValidationError
@@ -25,6 +26,7 @@ class ReplayLotState:
     unit_cost: float
     buy_price: float = 0.0  # 不含佣金的原始成交价，用于当日收益计算
     target_rate: float = 0.0
+    open_trade_time: str = ""
 
 
 @dataclass
@@ -258,6 +260,7 @@ class TradeReplaySupport:
                 order_id=order_id,
                 account_id=state.account_id,
                 asset_code=order["asset_code"],
+                open_trade_time=order["trade_time"],
                 open_date=order["trade_time"][:10],
                 volume=volume,
                 remain_vol=volume,
@@ -287,30 +290,32 @@ class TradeReplaySupport:
             }
 
         link_order_id = order.get("link_order_id")
-        if not link_order_id or int(link_order_id) not in state.buy_lots:
-            raise ValidationError(f"卖单 {order_id} 关联买单无效: {link_order_id}")
+        if link_order_id is None:
+            consumed_lots = self._fifo_sell_allocations(state, order, volume)
+        else:
+            consumed_lots = self._linked_sell_allocations(state, order, volume)
 
-        linked_buy = state.buy_lots[int(link_order_id)]
-        if linked_buy.asset_code != order["asset_code"]:
-            raise ValidationError(
-                f"卖单 {order_id} 与买单 {link_order_id} 标的不一致: "
-                f"{order['asset_code']} != {linked_buy.asset_code}"
-            )
-        if linked_buy.remain_vol + 1e-8 < volume:
-            raise ValidationError(
-                f"卖单 {order_id} 超卖: 剩余 {linked_buy.remain_vol}, 卖出 {volume}"
-            )
-
-        linked_buy.remain_vol -= volume
+        cost = weighted_days = 0.0
+        sell_date = date.fromisoformat(order["trade_time"][:10])
+        allocations = []
+        for lot, consume in consumed_lots:
+            lot.remain_vol -= consume
+            if lot.remain_vol <= 1e-8:
+                lot.remain_vol = 0.0
+            cost += consume * lot.unit_cost
+            weighted_days += consume * max((sell_date - date.fromisoformat(lot.open_date)).days, 0)
+            allocations.append((lot.order_id, lot.open_date, consume, lot.unit_cost))
         net_income = amount - commission - transfer_fee - tax
-        realized_pnl = net_income - linked_buy.unit_cost * volume
+        realized_pnl = net_income - cost
         state.cash_balance += net_income
         state.acc_profit += realized_pnl
         return {
             "side": side,
             "order_id": order_id,
-            "link_order_id": int(link_order_id),
-            "linked_buy": linked_buy,
+            "link_order_id": link_order_id,
+            "linked_buy": consumed_lots[0][0] if link_order_id is not None else None,
+            "allocations": allocations,
+            "holding_days": weighted_days / volume if volume else 0.0,
             "volume": volume,
             "amount": amount,
             "commission": commission,
@@ -319,6 +324,44 @@ class TradeReplaySupport:
             "net_income": net_income,
             "realized_pnl": realized_pnl,
         }
+
+    @staticmethod
+    def _linked_sell_allocations(state: ReplayState, order: Dict, volume: float) -> list[tuple[ReplayLotState, float]]:
+        link_order_id = int(order["link_order_id"])
+        order_id = order["order_id"]
+        lot = state.buy_lots.get(link_order_id)
+        if lot is None:
+            raise ValidationError(f"卖单 {order_id} 关联买单无效: {link_order_id}")
+        if lot.asset_code != order["asset_code"]:
+            raise ValidationError(
+                f"卖单 {order_id} 与买单 {link_order_id} 标的不一致: "
+                f"{order['asset_code']} != {lot.asset_code}"
+            )
+        if lot.remain_vol + 1e-8 < volume:
+            raise ValidationError(f"卖单 {order_id} 超卖: 剩余 {lot.remain_vol}, 卖出 {volume}")
+        return [(lot, volume)]
+
+    @staticmethod
+    def _fifo_sell_allocations(state: ReplayState, order: Dict, volume: float) -> list[tuple[ReplayLotState, float]]:
+        lots = sorted(
+            (lot for lot in state.buy_lots.values()
+             if lot.asset_code == order["asset_code"] and lot.remain_vol > 1e-8),
+            key=lambda lot: (lot.open_trade_time, lot.order_id),
+        )
+        available = sum(lot.remain_vol for lot in lots)
+        if not lots or available + 1e-8 < volume:
+            raise ValidationError(f"卖单 {order['order_id']} 超卖: 剩余 {available}, 卖出 {volume}")
+
+        allocations = []
+        remaining = volume
+        for lot in lots:
+            # 总量已校验，容差内的尾差计入最后一批的成本和持有天数。
+            consume = remaining if lot is lots[-1] else min(lot.remain_vol, remaining)
+            allocations.append((lot, consume))
+            remaining -= consume
+            if remaining <= 0:
+                break
+        return allocations
 
     def apply_corporate_action(self, state: ReplayState, action: Dict) -> Optional[Dict]:
         action_type = (action.get("action_type") or "").upper()

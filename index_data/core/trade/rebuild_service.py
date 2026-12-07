@@ -25,7 +25,7 @@ class AccountRebuildService:
         self.trade_dao = trade_dao
         self.position_dao = position_dao
         self.market_dao = market_dao
-        self._buy_lots_cache = {}
+        self._replay_cache = {}
 
     def rebuild_current_state(
         self,
@@ -78,24 +78,29 @@ class AccountRebuildService:
         account_id: int,
         conn=None,
     ) -> Dict[int, ReplayLotState]:
-        """按 SQLite data_version 缓存并只读获取当前有效买入批次。"""
+        return self._get_replay_data(account_id, conn)[0]
+
+    def get_replayed_sell_holding_days(self, account_id: int, conn=None) -> Dict[int, float]:
+        return self._get_replay_data(account_id, conn)[1]
+
+    def _get_replay_data(self, account_id: int, conn=None) -> tuple:
         if conn is not None:
-            replay_state, _ = self._replay_with_connection(account_id, conn)
-            return replay_state.buy_lots
+            replay_state, _, days = self._replay_with_connection(account_id, conn)
+            return replay_state.buy_lots, days
 
         with db_engine.get_connection(readonly=True) as read_conn:
             cache_key = (db_engine.db_path, account_id)
             data_version = read_conn.execute("PRAGMA data_version").fetchone()[0]
-            cached = self._buy_lots_cache.get(cache_key)
+            cached = self._replay_cache.get(cache_key)
             if cached and cached[0] == data_version:
                 return cached[1]
 
-            replay_state, _ = self._replay_with_connection(account_id, read_conn)
-            buy_lots = replay_state.buy_lots
+            replay_state, _, days = self._replay_with_connection(account_id, read_conn)
+            data = (replay_state.buy_lots, days)
             latest_version = read_conn.execute("PRAGMA data_version").fetchone()[0]
             if latest_version == data_version:
-                self._buy_lots_cache[cache_key] = (data_version, buy_lots)
-            return buy_lots
+                self._replay_cache[cache_key] = (data_version, data)
+            return data
 
     def _replay_with_connection(
         self,
@@ -113,6 +118,7 @@ class AccountRebuildService:
         replay_state = ReplayState(account_id=account_id)
         sell_updates: List[tuple] = []
 
+        sell_days = {}
         events = trade_replay_support.build_replay_events(
             orders=orders,
             cash_flows=cash_flows,
@@ -127,12 +133,13 @@ class AccountRebuildService:
                 continue
 
             result = trade_replay_support.apply_order(replay_state, event["payload"])
-            if not result or result["side"] != "SELL":
+            if not result or "realized_pnl" not in result:
                 continue
 
+            sell_days[result["order_id"]] = result["holding_days"]
             sell_updates.append((result["realized_pnl"], result["order_id"]))
 
-        return replay_state, sell_updates
+        return replay_state, sell_updates, sell_days
 
     def _rebuild_with_connection(
         self,
@@ -142,7 +149,7 @@ class AccountRebuildService:
         persist: bool = True,
     ) -> Dict[str, float]:
         account = self.trade_dao.get_or_create_account(account_id, conn=conn)
-        replay_state, sell_updates = self._replay_with_connection(
+        replay_state, sell_updates, _ = self._replay_with_connection(
             account_id,
             conn,
             as_of_date=as_of_date,

@@ -25,25 +25,19 @@ function initTradeModal() {
         }
     });
 
-    // 绑定标的代码 blur 事件，用于反查名称和批次
     const stockCodeInput = document.getElementById('stockCode');
-    if (stockCodeInput) {
-        stockCodeInput.addEventListener('blur', function () {
-            const code = this.value.trim();
-            if (code) {
-                fetchStockNameAndLots(code);
-            } else {
-                document.getElementById('stockName').value = '';
-                resetLotSelection();
-            }
-        });
-    }
-
-    // 卖出批次切换时，默认填入选中批次的可卖数量
-    const lotSelect = document.getElementById('tradeLot');
-    if (lotSelect) {
-        lotSelect.addEventListener('change', syncTradeVolumeWithSelectedLot);
-    }
+    stockCodeInput.addEventListener('input', () => {
+        document.getElementById('stockName').value = '';
+        state.tradeAssetType = null;
+        resetSellAvailability();
+        updateTradeFeeFieldVisibility();
+        calculateTradeTotal();
+    });
+    stockCodeInput.addEventListener('blur', () => {
+        const code = stockCodeInput.value.trim();
+        if (code) fetchStockNameAndAvailability(code);
+    });
+    document.getElementById('btn-sell-all-volume').addEventListener('click', fillAllSellVolume);
 
     // 注意：弹窗不绑定遮罩点击关闭，避免误触丢失已填数据；关闭仅走 X / 取消按钮
 }
@@ -83,18 +77,12 @@ function openTradeModal(type, stockCode = '', stockName = '') {
             calculateTradeTotal();
         }
     });
-
-    // 如果带了代码进来，主动查一次
-    if (stockCode) {
-        fetchStockNameAndLots(stockCode, stockName);
-    } else {
-        resetLotSelection();
-    }
 }
 
 function closeTradeModal() {
     const modal = document.getElementById('tradeModal');
     if (modal) modal.classList.remove('active');
+    state.tradeAvailabilitySeq++;
     state.tradeIdempotencyKey = null;
     state.tradeAssetType = null;
 }
@@ -128,7 +116,6 @@ function resetTradeEntryFields() {
     document.getElementById('tradeRemark').value = '';
     const remarkCount = document.getElementById('remarkCount');
     if (remarkCount) remarkCount.textContent = '0/128';
-    resetLotSelection();
 }
 
 function switchTradeSide(type) {
@@ -149,19 +136,9 @@ function switchTradeSide(type) {
         submitBtn.textContent = '保存';
     }
 
-    // 控制卖出批次的显示/隐藏
-    const lotGroup = document.getElementById('lotSelectionGroup');
-    if (lotGroup) {
-        lotGroup.style.display = type === 'sell' ? 'block' : 'none';
-
-        // 如果切到卖出，且已有代码，重拉批次
-        if (type === 'sell') {
-            const code = document.getElementById('stockCode').value.trim();
-            if (code) {
-                fetchStockNameAndLots(code, document.getElementById('stockName').value);
-            }
-        }
-    }
+    resetSellAvailability();
+    const code = document.getElementById('stockCode').value.trim();
+    if (code) fetchStockNameAndAvailability(code, document.getElementById('stockName').value);
 
     updateTradeFeeFieldVisibility();
     calculateTradeTotal();
@@ -304,12 +281,17 @@ function calculateTradeTotal() {
     if (totalEl) totalEl.textContent = formatCurrency(breakdown.total);
 }
 
-async function fetchStockNameAndLots(code, knownName = '') {
+async function fetchStockNameAndAvailability(code, knownName = '') {
     const nameInput = document.getElementById('stockName');
 
+    const seq = ++state.tradeAvailabilitySeq;
+    const accountId = state.currentAccount || 1;
+    const isCurrent = () => seq === state.tradeAvailabilitySeq && accountId === (state.currentAccount || 1);
+    if (state.tradeSide === 'sell') renderSellAvailability(null, '查询中...');
     nameInput.placeholder = '查询中...';
     try {
         const asset = await fetchAssetMetaByCode(code);
+        if (!isCurrent()) return;
         if (asset && asset.asset_name) {
             nameInput.value = asset.asset_name;
             state.tradeAssetType = asset.asset_type || null;
@@ -319,6 +301,7 @@ async function fetchStockNameAndLots(code, knownName = '') {
             state.tradeAssetType = null;
         }
     } catch (error) {
+        if (!isCurrent()) return;
         console.error('资产档案查询失败', error);
         nameInput.value = knownName || '';
         nameInput.placeholder = '档案查询失败';
@@ -327,63 +310,38 @@ async function fetchStockNameAndLots(code, knownName = '') {
     updateTradeFeeFieldVisibility();
     calculateTradeTotal();
 
-    // 2. 如果当前是卖出，拉取批次
     if (state.tradeSide === 'sell') {
-        const lotSelect = document.getElementById('tradeLot');
-        setSelectOptions(lotSelect, [], { placeholder: '加载批次中...', disabled: true });
-
-        const accountId = state.currentAccount || 1;
-        const lots = await fetchApi(`/trade/positions/${code}/lots?account_id=${accountId}`);
-
-        resetLotSelection(); // 先清一下
-
-        if (!lots || lots.length === 0) {
-            setSelectOptions(lotSelect, [], { placeholder: '暂无可卖批次', disabled: true });
-            document.getElementById('btn-submit-trade').disabled = true;
+        const lots = await fetchApi(`/trade/positions/${encodeURIComponent(code)}/lots?account_id=${accountId}`);
+        if (!isCurrent()) return;
+        if (!Array.isArray(lots)) {
+            renderSellAvailability(null, '查询失败');
             return;
         }
-
-        // 渲染批次
-        document.getElementById('btn-submit-trade').disabled = false;
-        setSelectOptions(lotSelect, lots.map(l => {
-            const dateStr = l.buy_date.split(' ')[0]; // 取日期部分
-            const priceStr = formatNumber(l.buy_price, 3);
-            return {
-                value: l.order_id,
-                text: `${dateStr} | ${code} | ${priceStr} | ${l.remain_vol}`,
-                dataset: {
-                    maxvol: l.remain_vol
-                }
-            };
-        }), { disabled: false });
-
-        // 默认选中第一批次，同步填入其可卖数量
-        syncTradeVolumeWithSelectedLot();
+        const total = Number(lots.reduce((sum, lot) => sum + Number(lot.remain_vol), 0).toFixed(8));
+        renderSellAvailability(total, '暂无可卖持仓');
     }
 }
 
-function syncTradeVolumeWithSelectedLot() {
-    // 卖出时默认填入选中批次的可卖数量，减少手工录入
-    const lotSelect = document.getElementById('tradeLot');
-    if (!lotSelect || lotSelect.selectedIndex < 0) return;
-    const selectedOption = lotSelect.options[lotSelect.selectedIndex];
-    if (!selectedOption) return;
-    const maxVol = parseFloat(selectedOption.getAttribute('data-maxvol'));
-    if (!Number.isFinite(maxVol) || maxVol <= 0) return;
-    document.getElementById('tradeVolume').value = maxVol;
+function renderSellAvailability(volume, message) {
+    state.tradeAvailableVolume = volume;
+    const canSell = volume > 0;
+    const text = canSell ? `可卖 ${volume.toLocaleString('zh-CN', { maximumFractionDigits: 4 })}` : message;
+    document.getElementById('tradeSellAvailableText').textContent = text;
+    document.getElementById('tradeVolume').placeholder = canSell ? text : '';
+    document.getElementById('btn-sell-all-volume').classList.toggle('hidden', !canSell);
+    document.getElementById('btn-submit-trade').disabled = state.tradeSide === 'sell' && !canSell;
+}
+
+function resetSellAvailability() {
+    state.tradeAvailabilitySeq++;
+    document.getElementById('tradeSellAvailableWrap').classList.toggle('hidden', state.tradeSide !== 'sell');
+    renderSellAvailability(null, '可卖 --');
+}
+
+function fillAllSellVolume() {
+    if (!(state.tradeAvailableVolume > 0)) return;
+    document.getElementById('tradeVolume').value = state.tradeAvailableVolume;
     calculateTradeTotal();
-}
-
-function resetLotSelection() {
-    const lotSelect = document.getElementById('tradeLot');
-    if (lotSelect) {
-        setSelectOptions(lotSelect, [], { placeholder: '请先输入代码', disabled: true });
-    }
-    // 不一定马上禁掉提交按钮，万一切换到 buy 呢。由 switchTradeType 去兜底
-    const submitBtn = document.getElementById('btn-submit-trade');
-    if (submitBtn && state.tradeSide === 'sell') {
-        submitBtn.disabled = true; // 卖出时无批次不可点
-    }
 }
 
 async function submitTradeOrder() {
@@ -393,6 +351,9 @@ async function submitTradeOrder() {
         return;
     }
 
+    const seq = state.tradeAvailabilitySeq;
+    const accountId = state.currentAccount || 1;
+    const isCurrent = () => seq === state.tradeAvailabilitySeq && accountId === (state.currentAccount || 1);
     let asset = null;
     try {
         asset = await fetchAssetMetaByCode(code);
@@ -400,6 +361,7 @@ async function submitTradeOrder() {
         showToast('error', `资产档案查询失败: ${error.message}`);
         return;
     }
+    if (!isCurrent()) return;
     if (!asset && state.tradeSide === 'buy') {
         showToast('error', '未找到标的档案，请先新增基础档案');
         return;
@@ -452,8 +414,6 @@ async function submitTradeOrder() {
         return;
     }
 
-    const accountId = state.currentAccount || 1;
-
     const submitBtn = document.getElementById('btn-submit-trade');
     const oldText = submitBtn.textContent;
     submitBtn.textContent = '提交中...';
@@ -469,6 +429,7 @@ async function submitTradeOrder() {
     try {
         if (state.tradeSide === 'sell' || commStr === '') {
             const summary = await ensureCurrentAccountSummaryLoaded();
+            if (!isCurrent()) return;
             if (!summary) {
                 showToast('error', '无法加载当前账户费率，请稍后重试');
                 return;
@@ -497,23 +458,13 @@ async function submitTradeOrder() {
             });
 
         } else {
-            // Sell
-            const lotSelect = document.getElementById('tradeLot');
-            const lotId = lotSelect.value;
-            if (!lotId) {
-                throw new Error('请选择要卖出的批次');
-            }
-
-            // 校验数量
-            const selectedOption = lotSelect.options[lotSelect.selectedIndex];
-            const maxVol = parseFloat(selectedOption.getAttribute('data-maxvol')) || 0;
-            if (vol > maxVol) {
-                showToast('error', `校验失败：填写数量（${vol}）不应超出所选批次的持仓数量（${maxVol}）`);
+            if (!(state.tradeAvailableVolume > 0) || vol > state.tradeAvailableVolume + 1e-8) {
+                showToast('error', '卖出数量超过当前可卖份额');
                 return;
             }
 
             const payload = {
-                link_order_id: parseInt(lotId),
+                code,
                 trade_date: tradeDate,
                 price: price,
                 volume: vol,
@@ -539,7 +490,7 @@ async function submitTradeOrder() {
         showToast('error', `提交失败: ${err.message}`);
     } finally {
         submitBtn.textContent = oldText;
-        submitBtn.disabled = false;
+        submitBtn.disabled = state.tradeSide === 'sell' && !(state.tradeAvailableVolume > 0);
     }
 }
 

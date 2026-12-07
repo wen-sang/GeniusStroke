@@ -364,15 +364,16 @@ class TradeExecutionOperations:
     def sell(
         self,
         account_id: int,
-        link_order_id: int,
-        trade_date: str,
-        price: float,
-        volume: float,
+        link_order_id: Optional[int] = None,
+        trade_date: str = "",
+        price: float = 0.0,
+        volume: float = 0.0,
         commission: Optional[float] = None,
         transfer_fee: Optional[float] = 0.0,
         tax: Optional[float] = None,
         remark: str = "",
         idempotency_key: Optional[str] = None,
+        asset_code: Optional[str] = None,
     ) -> Order:
         if price <= 0 or volume <= 0:
             raise ValidationError("价格和数量必须大于 0")
@@ -389,24 +390,35 @@ class TradeExecutionOperations:
                 if existing_order:
                     return existing_order
 
-            buy_order = self.dao.get_order(link_order_id, conn=conn)
-            if not buy_order:
-                raise ValidationError(f"买入订单不存在: {link_order_id}")
-            if buy_order.account_id != account_id:
-                raise ValidationError(
-                    f"卖出批次账户不匹配: buy_order.account_id={buy_order.account_id}, current_account_id={account_id}"
-                )
-            if buy_order.side != "BUY":
-                raise ValidationError(f"关联订单不是买入批次: {link_order_id}")
-            if buy_order.status != 1:
-                raise ValidationError(f"关联买入批次无效: {link_order_id}")
-            if buy_order.remain_vol < volume:
-                raise ValidationError(
-                    f"可用份额不足: 可用 {buy_order.remain_vol}, 卖出 {volume}"
-                )
+            asset_code = (asset_code or "").strip()
+            from_date = normalized_trade_date
+            if link_order_id is not None:
+                buy_order = self.dao.get_order(link_order_id, conn=conn)
+                if not buy_order:
+                    raise ValidationError(f"买入订单不存在: {link_order_id}")
+                if buy_order.account_id != account_id:
+                    raise ValidationError(
+                        f"卖出批次账户不匹配: buy_order.account_id={buy_order.account_id}, current_account_id={account_id}"
+                    )
+                if buy_order.side != "BUY":
+                    raise ValidationError(f"关联订单不是买入批次: {link_order_id}")
+                if buy_order.status != 1:
+                    raise ValidationError(f"关联买入批次无效: {link_order_id}")
+                if asset_code and asset_code != buy_order.asset_code:
+                    raise ValidationError("卖出标的与关联买单标的不一致")
+                asset_code = buy_order.asset_code
+                available = buy_order.remain_vol
+                from_date = min(from_date, buy_order.trade_time[:10])
+            else:
+                if not asset_code:
+                    raise ValidationError("请提供资产代码或关联买单ID")
+                lots = self.dao.get_available_lots(asset_code, account_id, conn=conn)
+                available = sum(lot["remain_vol"] for lot in lots)
+            if available + 1e-8 < volume:
+                raise ValidationError(f"可用份额不足: 可用 {available:g}, 卖出 {volume:g}")
 
             account = self.dao.get_or_create_account(account_id, conn=conn)
-            asset_type = self.dao.get_asset_type(buy_order.asset_code, conn=conn)
+            asset_type = self.dao.get_asset_type(asset_code, conn=conn)
             before_cash = account.get("cash_balance", 0.0)
             amount = price * volume
 
@@ -432,16 +444,11 @@ class TradeExecutionOperations:
             )
 
             net_income = amount - commission - transfer_fee - tax
-            buy_amount = buy_order.amount or (buy_order.price * buy_order.volume)
-            buy_total_cost = buy_amount + buy_order.commission + buy_order.transfer_fee
-            buy_cost_per_share = buy_total_cost / buy_order.volume if buy_order.volume > 0 else 0
-            buy_cost = buy_cost_per_share * volume
-            realized_pnl = net_income - buy_cost
             after_cash = before_cash + net_income
 
             order = Order(
                 account_id=account_id,
-                asset_code=buy_order.asset_code,
+                asset_code=asset_code,
                 trade_time=self._trade_time_from_date(normalized_trade_date),
                 side="SELL",
                 price=price,
@@ -451,7 +458,7 @@ class TradeExecutionOperations:
                 transfer_fee=transfer_fee,
                 tax=tax,
                 link_order_id=link_order_id,
-                realized_pnl=realized_pnl,
+                realized_pnl=0.0,
                 remark=remark or "SELL",
                 source_type="MANUAL",
                 source_ref_id=normalized_idempotency_key,
@@ -459,6 +466,16 @@ class TradeExecutionOperations:
 
             order_id = self.dao.insert_order(order, conn=conn)
             order.order_id = order_id
+
+            self.mutation_rebuild_orchestrator.refresh_after_mutation(
+                account_id=account_id,
+                from_date=from_date,
+                live_snapshot_date=self._current_biz_date(),
+                conn=conn,
+            )
+            rebuilt_order = self.dao.get_order(order_id, conn=conn)
+            if rebuilt_order is not None:
+                order.realized_pnl = rebuilt_order.realized_pnl
 
             self.dao.insert_audit_log(
                 account_id=account_id,
@@ -468,25 +485,19 @@ class TradeExecutionOperations:
                 after_cash=after_cash,
                 amount_change=net_income,
                 remark=(
-                    f"SELL {buy_order.asset_code} | Vol:{volume} | Price:{price} | "
-                    f"PnL:{realized_pnl:.2f} | "
+                    f"SELL {asset_code} | Vol:{volume} | Price:{price} | "
+                    f"PnL:{order.realized_pnl:.2f} | "
                     f"{self._fee_summary(commission, transfer_fee, tax)}"
                 ),
-                conn=conn,
-            )
-            self.mutation_rebuild_orchestrator.refresh_after_mutation(
-                account_id=account_id,
-                from_date=min(normalized_trade_date, buy_order.trade_time[:10]),
-                live_snapshot_date=self._current_biz_date(),
                 conn=conn,
             )
 
         logger.info(
             "[SELL] %s | Vol:%s | Price:%s | PnL:%.2f | Cash: %.2f -> %.2f",
-            buy_order.asset_code,
+            asset_code,
             volume,
             price,
-            realized_pnl,
+            order.realized_pnl,
             before_cash,
             after_cash,
         )
@@ -694,7 +705,8 @@ class TradeQueryOperations:
             if (
                 order_dict.get("side") == "SELL"
                 and int(order_dict.get("status") or 0) == 1
-                and order_dict.get("link_order_id")
+                and float(order_dict.get("volume") or 0) > 0
+                and order_dict.get("order_type") != "SPLIT_ADJUST"
                 and realized_pnl_raw is not None
             ):
                 realized_pnl = float(realized_pnl_raw)

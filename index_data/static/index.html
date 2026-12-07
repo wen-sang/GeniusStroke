@@ -6,11 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GeniusStroke - 投资组合</title>
     <!-- 引入提取的 CSS -->
-    <link rel="stylesheet" href="/static/css/base.css?v=20261205-datasource-config-r2">
-    <link rel="stylesheet" href="/static/css/layout.css?v=20261205-datasource-config-r2">
-    <link rel="stylesheet" href="/static/css/components.css?v=20261205-datasource-config-r2">
-    <link rel="stylesheet" href="/static/css/pages.css?v=20261205-datasource-config-r2">
-    <link rel="stylesheet" href="/static/css/utilities.css?v=20261205-datasource-config-r2">
+    <link rel="stylesheet" href="/static/css/base.css?v=20261207-fifo-sell">
+    <link rel="stylesheet" href="/static/css/layout.css?v=20261207-fifo-sell">
+    <link rel="stylesheet" href="/static/css/components.css?v=20261207-fifo-sell">
+    <link rel="stylesheet" href="/static/css/pages.css?v=20261207-fifo-sell">
+    <link rel="stylesheet" href="/static/css/utilities.css?v=20261207-fifo-sell">
 </head>
 
 <body>
@@ -1235,14 +1235,6 @@
                         <input type="text" class="form-input" id="stockName" placeholder="自动带出" disabled>
                     </div>
 
-                    <!-- 卖出批次 -->
-                    <div class="form-group span-2 initially-hidden" id="lotSelectionGroup">
-                        <label class="form-label">卖出批次</label>
-                        <select class="form-select" id="tradeLot">
-                            <!-- JS 动态填充 -->
-                        </select>
-                    </div>
-
                     <!-- 日期 + 价格 -->
                     <div class="form-group">
                         <label class="form-label">日期 <span class="required-mark">*</span></label>
@@ -1255,7 +1247,12 @@
 
                     <!-- 数量 + 手续费 -->
                     <div class="form-group">
-                        <label class="form-label">数量</label>
+                        <div class="tv-label-row">
+                            <label class="form-label form-label-no-margin" for="tradeVolume">数量</label>
+                            <span class="trade-sell-available hidden" id="tradeSellAvailableWrap"><span id="tradeSellAvailableText">可卖 --</span>
+                                <button type="button" class="trade-sell-all-btn hidden" id="btn-sell-all-volume">全部</button>
+                            </span>
+                        </div>
                         <input type="number" class="form-input" id="tradeVolume" step="100">
                     </div>
                     <div class="form-group">
@@ -1730,11 +1727,11 @@
     <!-- Scripts -->
     <script src="/static/js/utils.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/quote-service.js?v=20261018-quote-chunk-r1"></script>
-    <script src="/static/js/app-core.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-core.js?v=20261206-fifo-sell"></script>
     <script src="/static/js/app-ui.js?v=20261205-datasource-config-r1"></script>
     <script src="/static/js/app-account.js?v=20261204-dividend-tax-r1"></script>
     <script src="/static/js/app-portfolio.js?v=20261204-dividend-tax-r1"></script>
-    <script src="/static/js/app-trade-modal.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-trade-modal.js?v=20261207-fifo-sell"></script>
     <script src="/static/js/app-corporate-action-modal.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/app-transactions-list.js?v=20261204-dividend-tax-r1"></script>
     <script src="/static/js/app-cash-modals.js?v=20261204-dividend-tax-r1"></script>

@@ -4,7 +4,7 @@ from typing import Optional, Dict, List
 
 
 class TradePositionQueryMixin:
-    def get_available_lots(self, asset_code: str, account_id: int = 1) -> List[Dict]:
+    def get_available_lots(self, asset_code: str, account_id: int = 1, conn=None) -> List[Dict]:
         """
         获取某标的的可卖批次
         :return: 按买入日期升序排列的批次列表
@@ -15,8 +15,11 @@ class TradePositionQueryMixin:
         FROM trade_order
         WHERE asset_code = ? AND account_id = ?
               AND side = 'BUY' AND status = 1 AND remain_vol > 0
-        ORDER BY trade_time ASC
+        ORDER BY trade_time ASC, order_id ASC
         """
+        if conn is not None:
+            cursor = conn.execute(sql, (asset_code, account_id))
+            return self._rows_to_dicts(cursor, cursor.fetchall())
         with self.db_engine.get_connection(readonly=True) as conn:
             cursor = conn.cursor()
             cursor.execute(sql, (asset_code, account_id))
@@ -120,6 +123,7 @@ class TradePositionQueryMixin:
         sql = """
         SELECT
             sell.order_id,
+            sell.link_order_id,
             sell.trade_time,
             buy.trade_time AS buy_trade_time,
             sell.realized_pnl
@@ -129,7 +133,7 @@ class TradePositionQueryMixin:
           AND sell.side = 'SELL'
           AND sell.status = 1
           AND COALESCE(sell.volume, 0) > 0
-          AND sell.link_order_id IS NOT NULL
+          AND sell.realized_pnl IS NOT NULL
           AND COALESCE(sell.source_type, 'MANUAL') != 'CORPORATE_ACTION'
           AND COALESCE(sell.order_type, '') != 'SPLIT_ADJUST'
         ORDER BY sell.trade_time ASC, sell.order_id ASC
