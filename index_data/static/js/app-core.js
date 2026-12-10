@@ -352,13 +352,11 @@ async function fetchApiOrThrow(endpoint, options = {}) {
 
 function renderTableStatusRow(tbody, colspan, message, { padded = false } = {}) {
     if (!tbody) return;
-    const style = padded
-        ? 'text-align:center; padding: 20px;'
-        : 'text-align:center;';
     const row = document.createElement('tr');
+    row.className = 'table-status-row';
     const cell = document.createElement('td');
     cell.colSpan = colspan;
-    cell.setAttribute('style', style);
+    cell.className = padded ? 'table-status-cell table-status-cell-padded' : 'table-status-cell';
     cell.textContent = message;
     row.appendChild(cell);
     tbody.replaceChildren(row);

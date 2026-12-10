@@ -422,7 +422,10 @@ async function cancelCorporateAction(actionId) {
         ? `${target.asset_code} ${target.display_type} ${target.biz_date}`
         : `企业事件 #${actionId}`;
 
-    if (!window.confirm(`确认作废 ${targetLabel} 吗？此操作会同步重建账户状态。`)) {
+    if (!await confirmWithModal({
+        title: '确认作废企业事件', message: `确认作废 ${targetLabel} 吗？`,
+        warningText: '此操作会同步重建账户状态。', confirmText: '确认作废', confirmVariant: 'danger'
+    })) {
         return;
     }
 
@@ -458,7 +461,10 @@ async function confirmStockCorporateActionBundle(bundleRefId) {
         ? `${target.asset_code} ${target.display_type} ${target.biz_date}`
         : `股票组合事件 ${bundleRefId}`;
 
-    if (!window.confirm(`确认执行 ${targetLabel} 吗？`)) {
+    if (!await confirmWithModal({
+        title: '确认执行除权除息', message: `确认执行 ${targetLabel} 吗？`,
+        warningText: '', confirmText: '确认执行', confirmVariant: 'primary'
+    })) {
         return;
     }
 
@@ -503,7 +509,10 @@ async function cancelStockCorporateActionBundle(bundleRefId) {
         ? `${target.asset_code} ${target.display_type} ${target.biz_date}`
         : `股票组合事件 ${bundleRefId}`;
 
-    if (!window.confirm(`确认作废 ${targetLabel} 吗？此操作会同步重建账户状态。`)) {
+    if (!await confirmWithModal({
+        title: '确认作废企业事件', message: `确认作废 ${targetLabel} 吗？`,
+        warningText: '此操作会同步重建账户状态。', confirmText: '确认作废', confirmVariant: 'danger'
+    })) {
         return;
     }
 

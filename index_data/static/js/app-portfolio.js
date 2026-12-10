@@ -41,8 +41,8 @@ async function loadPositions(loadContext = null, append = false) {
     const rowsHtml = positions.map(p => `
         <tr data-code="${escapeHtmlAttr(p.asset_code)}" data-asset-type="${escapeHtmlAttr(p.asset_type || '')}" data-vol="${escapeHtmlAttr(p.total_volume)}" data-cost="${escapeHtmlAttr(p.cost_amount || 0)}" data-realized="${escapeHtmlAttr(p.realized_pnl || 0)}">
             <td class="stock-code">${escapeHtml(p.asset_code)}</td>
-            <td class="stock-name center cell-name" title="${escapeHtmlAttr(p.asset_name)}">${escapeHtml(p.asset_name)}</td>
-            <td class="price number" style="font-weight:bold;">${formatNumber(p.current_price, 3)}</td>
+            <td class="stock-name cell-name" title="${escapeHtmlAttr(p.asset_name)}">${escapeHtml(p.asset_name)}</td>
+            <td class="price number">${formatNumber(p.current_price, 3)}</td>
             <td class="change number">--</td>
             <td class="market-value number">${formatCurrency(p.market_value)}</td>
             <td class="holding-quantity number">${formatNumber(p.total_volume, 0)}</td>
@@ -62,11 +62,11 @@ async function loadPositions(loadContext = null, append = false) {
                 >...</button>
                 <div class="row-action-menu hidden" data-action-menu="${escapeHtmlAttr(p.asset_code)}">
                     <button type="button" class="row-action-item" data-position-action="trade" data-trade-side="buy" data-code="${escapeHtmlAttr(p.asset_code)}" data-name="${escapeHtmlAttr(p.asset_name)}">
-                        <span class="row-action-symbol">+</span>
+                        <svg class="row-action-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg>
                         <span>买入</span>
                     </button>
                     <button type="button" class="row-action-item" data-position-action="trade" data-trade-side="sell" data-code="${escapeHtmlAttr(p.asset_code)}" data-name="${escapeHtmlAttr(p.asset_name)}">
-                        <span class="row-action-symbol">-</span>
+                        <svg class="row-action-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>
                         <span>卖出</span>
                     </button>
                     ${renderPositionCorporateActionButtons(p)}
@@ -94,26 +94,26 @@ function renderPositionCorporateActionButtons(position) {
     if (assetType === 'STOCK') {
         return `
                     <button type="button" class="row-action-item" data-position-action="stock-corporate-action" data-code="${code}" data-name="${name}">
-                        <span class="row-action-symbol">除</span>
+                        <svg class="row-action-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M6 18h1M17 6h1"/></svg>
                         <span>股票除权除息</span>
                     </button>
                     <button type="button" class="row-action-item" data-position-action="dividend-tax" data-code="${code}" data-name="${name}">
-                        <span class="row-action-symbol">税</span>
+                        <svg class="row-action-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>
                         <span>股息红利税</span>
                     </button>
         `;
     }
     return `
                     <button type="button" class="row-action-item" data-position-action="corporate-action" data-action-type="SPLIT" data-code="${code}" data-name="${name}">
-                        <span class="row-action-symbol">≈</span>
+                        <svg class="row-action-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9q4-5 9 0t9 0M3 15q4-5 9 0t9 0"/></svg>
                         <span>份额调整</span>
                     </button>
                     <button type="button" class="row-action-item" data-position-action="corporate-action" data-action-type="CASH_DIVIDEND" data-code="${code}" data-name="${name}">
-                        <span class="row-action-symbol">¥</span>
+                        <svg class="row-action-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l7 8 7-8M5 12h14M5 16h14M12 11v10"/></svg>
                         <span>现金分红</span>
                     </button>
                     <button type="button" class="row-action-item" data-position-action="corporate-action" data-action-type="DIVIDEND_REINVEST" data-code="${code}" data-name="${name}">
-                        <span class="row-action-symbol">↺</span>
+                        <svg class="row-action-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M4 10a8 8 0 1 1 1 9"/></svg>
                         <span>红利再投</span>
                     </button>
     `;
@@ -126,8 +126,19 @@ function togglePositionActionMenu(event, code) {
     const willOpen = menu.classList.contains('hidden');
     closePositionActionMenus();
     if (willOpen) {
-        menu.classList.remove('hidden');
+        closeAccountMenu();
+        closeTransactionMenu();
+        menu.classList.remove('hidden', 'flip-up');
+        positionRowActionMenu(menu);
     }
+}
+
+function positionRowActionMenu(menu) {
+    const trigger = menu.previousElementSibling.getBoundingClientRect();
+    menu.style.setProperty('--menu-left', `${Math.max(4, trigger.left - menu.offsetWidth - 4)}px`);
+    menu.style.setProperty('--trigger-top', `${trigger.top}px`);
+    menu.style.setProperty('--trigger-bottom', `${trigger.bottom}px`);
+    menu.classList.toggle('flip-up', trigger.bottom + menu.offsetHeight > window.innerHeight);
 }
 
 function closePositionActionMenus() {
@@ -428,6 +439,11 @@ function ensurePositionActionMenuBinding(tbody) {
         }
     });
 
+    const closeOnScroll = () => {
+        if (tbody.querySelector('.row-action-menu:not(.hidden)')) closePositionActionMenus();
+    };
+    window.addEventListener('scroll', closeOnScroll, true);
+    window.addEventListener('resize', closeOnScroll);
     tbody.dataset.positionActionBound = 'true';
 }
 

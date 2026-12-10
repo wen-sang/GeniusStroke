@@ -4,19 +4,21 @@
  * Forbidden: modal system, table visuals, page feature styling, generic utility helpers.
  */
 .container {
-    max-width: 1440px;
+    max-width: 1400px;
     margin: 0 auto;
-    padding: 0 var(--space-2xl);
+    padding: 0 32px;
 }
 
 /* ==================== 导航栏 ==================== */
 .navbar {
-    background: var(--bg-card);
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
     height: var(--navbar-height);
 
     position: sticky;
     top: 0;
-    z-index: 100;
+    z-index: 80;
 }
 
 .navbar-content {
@@ -27,10 +29,27 @@
 }
 
 .logo {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
     text-decoration: none;
+    white-space: nowrap;
+}
+
+.logo-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
 .navbar-actions {

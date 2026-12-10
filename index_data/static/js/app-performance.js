@@ -195,6 +195,19 @@ function initPerformancePeriodView() {
             loadPerformancePeriods(null);
         });
     }
+
+    const tbody = document.getElementById('performance-period-tbody');
+    if (tbody) {
+        tbody.addEventListener('click', (event) => {
+            const row = event.target.closest('tr');
+            if (!row || row.classList.contains('performance-period-empty-row') || row.querySelector('.performance-period-empty')) return;
+            const wasSelected = row.classList.contains('is-selected');
+            tbody.querySelectorAll('tr.is-selected').forEach((item) => item.classList.remove('is-selected'));
+            if (!wasSelected) {
+                row.classList.add('is-selected');
+            }
+        });
+    }
 }
 
 function togglePerformancePeriodRange() {
@@ -228,11 +241,32 @@ async function loadPerformancePeriods(loadContext = null) {
     renderPerformancePeriods(data.items || []);
 }
 
+const PERFORMANCE_PERIOD_LABELS = {
+    day: '按交易日统计',
+    week: '按自然周统计',
+    month: '按自然月统计',
+    year: '按自然年统计',
+    custom: '按自定义区间统计'
+};
+
+function updatePerformancePeriodSummary(count) {
+    const el = document.getElementById('performance-period-summary');
+    if (!el) return;
+    if (!count) {
+        el.textContent = '';
+        return;
+    }
+    const label = PERFORMANCE_PERIOD_LABELS[performancePeriodState.period] || '周期统计';
+    el.textContent = `${label}，共 ${count} 条周期记录`;
+}
+
 function renderPerformancePeriodHint(text) {
     const tbody = document.getElementById('performance-period-tbody');
     if (!tbody) return;
+    updatePerformancePeriodSummary(0);
     tbody.textContent = '';
     const row = document.createElement('tr');
+    row.className = 'performance-period-empty-row';
     const cell = document.createElement('td');
     cell.colSpan = 12;
     cell.className = 'performance-period-empty';
@@ -250,6 +284,8 @@ function renderPerformancePeriods(items) {
         renderPerformancePeriodHint('暂无周期数据');
         return;
     }
+
+    updatePerformancePeriodSummary(items.length);
 
     items.slice().reverse().forEach((item) => {
         const row = document.createElement('tr');

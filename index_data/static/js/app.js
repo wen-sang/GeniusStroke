@@ -184,23 +184,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof initDatasourceConfigUI === 'function') await initDatasourceConfigUI();
     Object.keys(listPaginationState).forEach((key) => updatePaginationUI(key));
 
-    // v2.5: 绑定表格行的排他选中高亮事件 (事件委托)
+    // v3.5: 绑定表格行的排他选中与再次点击取消（事件委托，排除空态/骨架行）
     document.querySelectorAll('.data-table, .fixed-layout').forEach(table => {
         table.addEventListener('click', function(e) {
             const tr = e.target.closest('tr');
             if (!tr || !tr.parentElement || tr.parentElement.tagName !== 'TBODY') return;
-            
+            if (tr.classList.contains('skeleton-row') || tr.classList.contains('table-status-row') || tr.querySelector('td[colspan]')) {
+                return;
+            }
+
             // 排除对操作按钮、链接、菜单面板的点击
             if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.row-action-menu')) {
                 return;
             }
 
-            // 移除同表下的所有其他高亮行
+            const wasActive = tr.classList.contains('active-row');
             const tbody = tr.parentElement;
             tbody.querySelectorAll('tr.active-row').forEach(row => row.classList.remove('active-row'));
-            
-            // 激活当前点击行
-            tr.classList.add('active-row');
+            if (!wasActive) {
+                tr.classList.add('active-row');
+            }
         });
     });
 

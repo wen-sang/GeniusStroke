@@ -36,10 +36,10 @@
             up: readToken('--up-red', '#e03c48'),
             down: readToken('--down-green', '#17a06e'),
             areaAlpha: readTokenAlpha('--up-red-light', 0.08),
-            grid: readToken('--tv-bg-muted', '#f0f3fa'),
+            grid: 'rgba(15, 23, 42, 0.05)',
             zeroLine: readToken('--border-strong', '#e0e3eb'),
             axisLine: readToken('--border', '#e5e7eb'),
-            axisText: readToken('--tv-text-muted', '#787b86'),
+            axisText: readToken('--text-secondary', '#4E5869'),
             crosshair: readToken('--text-tertiary', '#9ca3af'),
             tooltipBg: readToken('--ink-deep', '#111827'),
             tooltipText: readToken('--bg-card', '#ffffff'),
@@ -246,7 +246,7 @@
             value,
             itemStyle: {
                 color: value < 0 ? tokens.down : tokens.up,
-                borderRadius: value < 0 ? [0, 0, 2, 2] : [2, 2, 0, 0]
+                borderRadius: value < 0 ? [0, 0, 3, 3] : [3, 3, 0, 0]
             }
         }));
         chart.setOption({

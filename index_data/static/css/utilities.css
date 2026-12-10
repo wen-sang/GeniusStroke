@@ -4,15 +4,9 @@
  * Forbidden: full component systems, primary page layout, page feature ownership.
  */
 /* ==================== 响应式 ==================== */
-@media (max-width: 1400px) {
+@media (max-width: 1120px) {
     .metrics-grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
-}
-
-@media (max-width: 1200px) {
-    .metrics-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -46,6 +40,16 @@
 
     #market-panel-technical .data-table {
         min-width: 1080px;
+    }
+
+    /* 窄屏横向滚动容器内表头退为静态定位，避免 top: 56px 在滚动容器内向下偏移遮挡首行数据 */
+    .table-container .data-table thead th,
+    .market-table-wrapper .data-table thead th,
+    #transactions-orders-panel .data-table thead th,
+    #transactions-corporate-actions-panel .data-table thead th,
+    #transactions-cash-flows-panel .data-table thead th {
+        position: static;
+        top: auto;
     }
 }
 
@@ -227,4 +231,12 @@
     font-size: 12px;
     line-height: 16px;
     color: var(--text-tertiary);
+}
+
+@media (max-width: 768px) {
+    .container { padding: 0 16px; }
+    .ds-config-nav-label, .sync-btn-label { display: none; }
+    .account-switcher-bar { flex-direction: column; align-items: stretch; gap: 12px; }
+    .transaction-actions, .split-btn-group { width: 100%; }
+    .btn-split-main { flex: 1; }
 }

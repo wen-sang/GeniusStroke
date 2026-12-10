@@ -146,6 +146,8 @@ function buildAccountSwitcherItem(account) {
 function toggleAccountMenu(event, force = null) {
     if (event) event.stopPropagation();
     if (state.isEmptyAccountState || !state.currentAccount) return;
+    closeTransactionMenu();
+    closePositionActionMenus();
     state.isAccountMenuOpen = force === null ? !state.isAccountMenuOpen : !!force;
     renderAccountSwitcher();
 }
@@ -359,8 +361,11 @@ function updateMainTabSlider(skipTransition = false) {
     const active = document.querySelector('.main-tab-item.active');
     if (!slider || !active) return;
     if (skipTransition) slider.classList.add('no-transition');
-    slider.style.transform = `translateX(${active.offsetLeft}px)`;
-    slider.style.width = `${active.offsetWidth}px`;
+    const tab = active.getBoundingClientRect();
+    const track = slider.offsetParent;
+    if (!track) return;
+    slider.style.transform = `translateX(${tab.left - track.getBoundingClientRect().left}px)`;
+    slider.style.width = `${tab.width}px`;
     if (skipTransition) {
         void slider.offsetWidth; // 强制回流，确保无过渡定位立即生效
         slider.classList.remove('no-transition');
@@ -484,10 +489,16 @@ async function loadAccountSummary(loadContext = null) {
     if (!state.currentAccount) return;
     if (isStaleSummaryLoad(loadContext)) return;
 
+    const allocationFill = document.getElementById('summary-alloc-fill');
+    allocationFill.style.width = '0%';
+    setText('summary-position-ratio', '--');
+
     // Reset to loading state
     setText('summary-total-asset', '--');
     setText('summary-cash', '--');
     setText('summary-market-value', '--');
+    setColor('summary-daily-return-rate', null);
+    setColor('summary-holding-pnl-rate', null);
     setText('summary-daily-return', '--');
     setText('summary-daily-return-rate', '--');
     setText('summary-holding-pnl', '--');
@@ -501,6 +512,9 @@ async function loadAccountSummary(loadContext = null) {
     const data = await fetchApi(`/account/summary?account_id=${state.currentAccount}`);
     if (isStaleSummaryLoad(loadContext)) return;
     if (data) {
+        const allocation = data.total_asset > 0 ? Math.max(0, Math.min(100, data.total_market_value / data.total_asset * 100)) : 0;
+        allocationFill.style.width = `${allocation}%`;
+        setText('summary-position-ratio', `仓位 ${allocation.toFixed(1)}%`);
         state.currentAccountSummary = data;
         state.currentAccountName = data.account_name || state.currentAccountName;
         renderAccountSwitcher();
@@ -546,6 +560,10 @@ function setText(id, text) {
 function setColor(id, value) {
     const el = document.getElementById(id);
     if (el) {
+        if (el.classList.contains('metric-rate')) {
+            el.classList.toggle('positive', value > 0);
+            el.classList.toggle('negative', value < 0);
+        }
         el.style.color = value > 0 ? 'var(--up-red)' : (value < 0 ? 'var(--down-green)' : '');
     }
 }

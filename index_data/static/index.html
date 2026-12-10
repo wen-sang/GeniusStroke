@@ -5,19 +5,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GeniusStroke - 投资组合</title>
+    <link rel="icon" type="image/svg+xml" href="/static/icon/favicon.svg?v=20261210-ui-polish-r1">
     <!-- 引入提取的 CSS -->
-    <link rel="stylesheet" href="/static/css/base.css?v=20261207-fifo-sell">
-    <link rel="stylesheet" href="/static/css/layout.css?v=20261207-fifo-sell">
-    <link rel="stylesheet" href="/static/css/components.css?v=20261207-fifo-sell">
-    <link rel="stylesheet" href="/static/css/pages.css?v=20261207-fifo-sell">
-    <link rel="stylesheet" href="/static/css/utilities.css?v=20261207-fifo-sell">
+    <link rel="stylesheet" href="/static/css/base.css?v=20261210-ui-polish-r2">
+    <link rel="stylesheet" href="/static/css/layout.css?v=20261210-ui-polish-r2">
+    <link rel="stylesheet" href="/static/css/components.css?v=20261210-ui-polish-r2">
+    <link rel="stylesheet" href="/static/css/pages.css?v=20261210-ui-polish-r2">
+    <link rel="stylesheet" href="/static/css/utilities.css?v=20261210-ui-polish-r2">
 </head>
 
 <body>
     <!-- App Chrome -->
     <nav class="navbar">
         <div class="container navbar-content">
-            <a href="#" class="logo">GeniusStroke</a>
+            <a href="#" class="logo">
+                <span class="logo-mark" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 14 15 20 7"/><polyline points="15 7 20 7 20 12"/></svg>
+                </span>
+                <span>GeniusStroke</span>
+            </a>
             <div class="navbar-actions">
                 <button id="navDatasourceConfigBtn" class="ds-config-nav-btn" type="button" aria-label="数据源配置" title="数据源配置" hidden>
                     <span class="ds-config-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span>
@@ -149,7 +155,6 @@
                         <svg class="item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M7 11h10"/><path d="M9 15h6"/><path d="M12 3v18"/></svg>
                         <span>股息红利税</span>
                     </button>
-                    <div class="dropdown-divider"></div>
                 </div>
             </div>
         </div>
@@ -158,26 +163,44 @@
         <section class="metrics-section" id="metricsSection">
             <div class="external-update-date" id="summary-data-updated-to">数据更新至 --</div>
             <div class="metrics-grid">
-                <div class="metric-card">
-                    <div class="metric-label">账户总资产</div>
-                    <div class="metric-value" id="summary-total-asset">--</div>
-                    <div class="metric-sub metric-sub-stack">
-                        <div class="metric-sub-row">证券市值 <span id="summary-market-value">--</span></div>
-                        <div class="metric-sub-row metric-sub-row-inline">
-                            <span>可用现金 <span id="summary-cash">--</span></span>
-                            <svg class="edit-icon hidden" id="edit-cash-btn" role="button" tabindex="0" aria-label="手工校准可用现金" data-action="open-modal" data-modal="cashAdjustModal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>手工校准可用现金</title><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                <div class="metric-card metric-card-total">
+                    <div>
+                        <div class="metric-label">
+                            <span>账户总资产</span>
+                            <span class="metric-pill" id="summary-position-ratio">--</span>
+                        </div>
+                        <div class="metric-value" id="summary-total-asset">--</div>
+                    </div>
+                    <div class="metric-alloc-group">
+                        <div class="metric-alloc-bar" aria-hidden="true"><div id="summary-alloc-fill"></div></div>
+                        <div class="metric-alloc-foot">
+                            <span class="metric-alloc-item">
+                                <span class="metric-alloc-dot" aria-hidden="true"></span>
+                                <span>市值</span>
+                                <strong class="metric-alloc-val" id="summary-market-value">--</strong>
+                            </span>
+                            <span class="metric-alloc-item">
+                                <span class="metric-alloc-dot is-cash" aria-hidden="true"></span>
+                                <span>现金</span>
+                                <strong class="metric-alloc-val" id="summary-cash">--</strong>
+                                <svg class="edit-icon hidden" id="edit-cash-btn" role="button" tabindex="0" aria-label="手工校准可用现金" data-action="open-modal" data-modal="cashAdjustModal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>手工校准可用现金</title><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                            </span>
                         </div>
                     </div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-label">当日收益</div>
+                    <div class="metric-label">
+                        <span>当日收益</span>
+                        <span class="metric-pill metric-rate" id="summary-daily-return-rate">--</span>
+                    </div>
                     <div class="metric-value" id="summary-daily-return">--</div>
-                    <div class="metric-sub" id="summary-daily-return-rate">--</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-label">持仓收益</div>
+                    <div class="metric-label">
+                        <span>持仓收益</span>
+                        <span class="metric-pill metric-rate" id="summary-holding-pnl-rate">--</span>
+                    </div>
                     <div class="metric-value" id="summary-holding-pnl">--</div>
-                    <div class="metric-sub" id="summary-holding-pnl-rate">--</div>
                 </div>
                 <div class="metric-card metric-card-wide">
                     <div class="metric-label">总收益</div>
@@ -338,7 +361,7 @@
                             <img src="/static/icon/refresh.svg" alt="" aria-hidden="true" />
                         </button>
                     </span>
-                    <div class="section-desc">查看和管理您的所有ETF持仓</div>
+                    <div class="section-desc">查看和管理您的所有持仓标的</div>
                 </h1>
                 <!-- 已将添加交易按钮移动至顶部 account-switcher-bar 栏 -->
             </div>
@@ -378,8 +401,8 @@
                         <th class="num-col">历史累计收益</th>
                         <th class="num-col">成交量</th>
                         <th class="num-col">成交额</th>
-                        <th>更新日期</th>
-                        <th>操作</th>
+                        <th class="col-center">更新日期</th>
+                        <th class="col-center">操作</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -429,16 +452,16 @@
                             <th>交易日期</th>
                             <th>代码</th>
                             <th>名称</th>
-                            <th>类型</th>
+                            <th class="col-center">类型</th>
                             <th class="num-col">价格</th>
                             <th class="num-col">数量</th>
                             <th class="num-col">成交额</th>
                             <th class="num-col">过户费</th>
                             <th class="num-col">收益金额</th>
                             <th class="num-col">收益率</th>
-                            <th>状态</th>
+                            <th class="col-center">状态</th>
                             <th>备注</th>
-                            <th>操作</th>
+                            <th class="col-center">操作</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -469,12 +492,12 @@
                             <th>生效日</th>
                             <th>代码</th>
                             <th>名称</th>
-                            <th>事件类型</th>
+                            <th class="col-center">事件类型</th>
                             <th>参数摘要</th>
-                            <th>状态</th>
+                            <th class="col-center">状态</th>
                             <th>失败原因</th>
                             <th>备注</th>
-                            <th>操作</th>
+                            <th class="col-center">操作</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -513,12 +536,12 @@
                             <th>业务日期</th>
                             <th>代码</th>
                             <th>名称</th>
-                            <th>类型</th>
-                            <th>方向</th>
+                            <th class="col-center">类型</th>
+                            <th class="col-center">方向</th>
                             <th class="num-col">金额</th>
-                            <th>状态</th>
+                            <th class="col-center">状态</th>
                             <th>备注</th>
-                            <th>操作</th>
+                            <th class="col-center">操作</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -726,24 +749,9 @@
                     </div>
                     <div id="performance-overview-panel">
 
-                    <section class="performance-section">
-                        <h2 class="performance-group-title">收益表现</h2>
-                        <div class="performance-grid performance-grid-5">
-                            <div class="performance-metric-card">
-                                <div class="performance-metric-label">净值</div>
-                                <div class="performance-metric-value" id="performance-net-value">--</div>
-                                <div class="performance-metric-sub">单位净值</div>
-                            </div>
-                            <div class="performance-metric-card">
-                                <div class="performance-metric-label">累计收益（现有口径）</div>
-                                <div class="performance-metric-value" id="performance-cumulative-pnl-existing">--</div>
-                                <div class="performance-metric-sub">过渡对照</div>
-                            </div>
-                            <div class="performance-metric-card">
-                                <div class="performance-metric-label">累计收益（绩效口径）</div>
-                                <div class="performance-metric-value" id="performance-cumulative-pnl-performance">--</div>
-                                <div class="performance-metric-sub">当前绩效段</div>
-                            </div>
+                    <section class="performance-section perf-group-card">
+                        <h2 class="performance-group-title">收益表现 <span class="perf-nav-pill">单位净值 <strong id="performance-net-value">--</strong></span></h2>
+                        <div class="performance-grid performance-grid-4">
                             <div class="performance-metric-card">
                                 <div class="performance-metric-label">
                                     <span>累计收益率 TWR</span>
@@ -764,12 +772,22 @@
                                 <div class="performance-metric-value" id="performance-cumulative-mwr">--</div>
                                 <div class="performance-metric-sub">资金加权累计</div>
                             </div>
+                            <div class="performance-metric-card">
+                                <div class="performance-metric-label">累计收益（绩效口径）</div>
+                                <div class="performance-metric-value" id="performance-cumulative-pnl-performance">--</div>
+                                <div class="performance-metric-sub">当前绩效段</div>
+                            </div>
+                            <div class="performance-metric-card">
+                                <div class="performance-metric-label">累计收益（现有口径）</div>
+                                <div class="performance-metric-value" id="performance-cumulative-pnl-existing">--</div>
+                                <div class="performance-metric-sub">过渡对照</div>
+                            </div>
                         </div>
                     </section>
 
-                    <section class="performance-section">
-                        <h2 class="performance-group-title">年化收益</h2>
-                        <div class="performance-grid performance-grid-2">
+                    <section class="performance-section perf-group-card">
+                        <h2 class="performance-group-title">年化收益与风险控制</h2>
+                        <div class="performance-grid performance-grid-4">
                             <div class="performance-metric-card">
                                 <div class="performance-metric-label">
                                     <span>年化收益率 TWR</span>
@@ -790,12 +808,6 @@
                                 <div class="performance-metric-value" id="performance-annualized-xirr">--</div>
                                 <div class="performance-metric-sub">资金加权年化</div>
                             </div>
-                        </div>
-                    </section>
-
-                    <section class="performance-section">
-                        <h2 class="performance-group-title">风险指标</h2>
-                        <div class="performance-grid performance-grid-2">
                             <div class="performance-metric-card">
                                 <div class="performance-metric-label">最大回撤</div>
                                 <div class="performance-metric-value" id="performance-max-drawdown">--</div>
@@ -809,7 +821,7 @@
                         </div>
                     </section>
 
-                    <section class="performance-section">
+                    <section class="performance-section perf-group-card">
                         <h2 class="performance-group-title">交易质量</h2>
                         <div class="performance-grid performance-grid-4">
                             <div class="performance-metric-card">
@@ -833,6 +845,11 @@
                                 <div class="performance-metric-sub">亏损卖单平均亏损</div>
                             </div>
                             <div class="performance-metric-card">
+                                <div class="performance-metric-label">期望值</div>
+                                <div class="performance-metric-value" id="performance-expectancy">--</div>
+                                <div class="performance-metric-sub">每笔卖单平均盈亏</div>
+                            </div>
+                            <div class="performance-metric-card">
                                 <div class="performance-metric-label">总交易次数</div>
                                 <div class="performance-metric-value" id="performance-total-trade-count">--</div>
                                 <div class="performance-metric-sub">普通买卖订单</div>
@@ -842,32 +859,30 @@
                                 <div class="performance-metric-value" id="performance-average-holding-days">--</div>
                                 <div class="performance-metric-sub">卖出日 - 买入日</div>
                             </div>
-                            <div class="performance-metric-card">
-                                <div class="performance-metric-label">期望值</div>
-                                <div class="performance-metric-value" id="performance-expectancy">--</div>
-                                <div class="performance-metric-sub">每笔卖单平均盈亏</div>
-                            </div>
                         </div>
                     </section>
                     </div>
 
                     <div id="performance-periods-panel" class="hidden">
                     <section class="performance-section" id="performance-period-section">
-                        <div class="performance-period-toolbar">
-                            <div class="sub-tabs" id="performance-period-switcher" role="tablist" aria-label="周期维度切换">
-                                <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="day" type="button">日</button>
-                                <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="week" type="button">周</button>
-                                <button class="sub-tab-item gs-capsule-item active" role="tab" aria-selected="true" data-period="month" type="button">月</button>
-                                <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="year" type="button">年</button>
-                                <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="custom" type="button">自定义</button>
+                        <div class="performance-period-toolbar performance-period-card-head">
+                            <div class="performance-period-controls">
+                                <div class="sub-tabs" id="performance-period-switcher" role="tablist" aria-label="周期维度切换">
+                                    <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="day" type="button">日</button>
+                                    <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="week" type="button">周</button>
+                                    <button class="sub-tab-item gs-capsule-item active" role="tab" aria-selected="true" data-period="month" type="button">月</button>
+                                    <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="year" type="button">年</button>
+                                    <button class="sub-tab-item gs-capsule-item" role="tab" aria-selected="false" data-period="custom" type="button">自定义</button>
+                                </div>
+                                <div id="performance-period-range" class="performance-period-range hidden">
+                                    <input type="date" id="performance-period-start" class="form-input" aria-label="开始日期">
+                                    <span class="performance-period-range-sep">至</span>
+                                    <input type="date" id="performance-period-end" class="form-input" aria-label="结束日期">
+                                    <button id="performance-period-apply" class="performance-period-btn" type="button">查询</button>
+                                    <button id="performance-period-reset" class="performance-period-btn performance-period-btn-ghost" type="button">重置</button>
+                                </div>
                             </div>
-                            <div class="performance-period-range hidden">
-                                <input type="date" id="performance-period-start" class="form-input" aria-label="开始日期">
-                                <span class="performance-period-range-sep">至</span>
-                                <input type="date" id="performance-period-end" class="form-input" aria-label="结束日期">
-                                <button id="performance-period-apply" class="performance-period-btn" type="button">查询</button>
-                                <button id="performance-period-reset" class="performance-period-btn performance-period-btn-ghost" type="button">重置</button>
-                            </div>
+                            <span class="performance-period-summary" id="performance-period-summary"></span>
                         </div>
                         <div class="performance-period-table-wrap">
                             <table class="performance-period-table" id="performance-period-table">
@@ -1116,9 +1131,9 @@
             </div>
             <div class="modal-body">
                 <p class="confirm-desc" id="confirmModalDesc">
-                    确定要删除档案
+                    <span id="confirmPrefix">确定要删除档案</span>
                     <strong class="confirm-target" id="confirmTarget">--</strong>
-                    吗？<br>
+                    <span id="confirmSuffix">吗？</span><br>
                     <span class="confirm-warning">此操作不可撤销，如存在关联交易记录将无法删除。</span>
                 </p>
             </div>
@@ -1727,25 +1742,25 @@
     <!-- Scripts -->
     <script src="/static/js/utils.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/quote-service.js?v=20261018-quote-chunk-r1"></script>
-    <script src="/static/js/app-core.js?v=20261206-fifo-sell"></script>
-    <script src="/static/js/app-ui.js?v=20261205-datasource-config-r1"></script>
-    <script src="/static/js/app-account.js?v=20261204-dividend-tax-r1"></script>
-    <script src="/static/js/app-portfolio.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-core.js?v=20261210-ui-polish-r2"></script>
+    <script src="/static/js/app-ui.js?v=20261210-ui-polish-r1"></script>
+    <script src="/static/js/app-account.js?v=20261210-ui-polish-r1"></script>
+    <script src="/static/js/app-portfolio.js?v=20261210-ui-polish-r2"></script>
     <script src="/static/js/app-trade-modal.js?v=20261207-fifo-sell"></script>
-    <script src="/static/js/app-corporate-action-modal.js?v=20260717-refactor-r4"></script>
-    <script src="/static/js/app-transactions-list.js?v=20261204-dividend-tax-r1"></script>
-    <script src="/static/js/app-cash-modals.js?v=20261204-dividend-tax-r1"></script>
+    <script src="/static/js/app-corporate-action-modal.js?v=20261210-ui-polish-r1"></script>
+    <script src="/static/js/app-transactions-list.js?v=20261210-ui-polish-r2"></script>
+    <script src="/static/js/app-cash-modals.js?v=20261210-ui-polish-r1"></script>
     <script src="/static/js/app-asset-catalog.js?v=20260717-refactor-r4"></script>
-    <script src="/static/js/app-analysis-list.js?v=20261018-visual-debt-r2"></script>
+    <script src="/static/js/app-analysis-list.js?v=20261210-ui-polish-r2"></script>
     <script src="/static/js/app-asset-manager.js?v=20261018-visual-debt-r2"></script>
-    <script src="/static/js/app-performance.js?v=20261117-home-dashboard-r2"></script>
+    <script src="/static/js/app-performance.js?v=20261210-ui-polish-r2"></script>
     <!-- 图表：唯一的库文件 + 唯一的调用入口 gs-charts.js（视觉规范 §29） -->
     <script src="/static/vendor/echarts/6.1.0/echarts.min.js"></script>
-    <script src="/static/js/gs-charts.js?v=20261118-trend-axis-labels-r1"></script>
+    <script src="/static/js/gs-charts.js?v=20261210-ui-polish-r1"></script>
     <script src="/static/js/app-overview.js?v=20261118-overview-month-to-date-r1"></script>
     <script src="/static/js/app-data-sync.js?v=20260717-refactor-r4"></script>
     <script src="/static/js/app-datasource-config.js?v=20261205-datasource-config-r2"></script>
-    <script src="/static/js/app.js?v=20261205-datasource-config-r1"></script>
+    <script src="/static/js/app.js?v=20261210-ui-polish-r2"></script>
 </body>
 
 </html>

@@ -353,7 +353,8 @@
 .sync-asset-code {
     min-width: 52px;
     color: var(--text-primary);
-    font-family: "SF Mono", Consolas, monospace;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
     font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -442,7 +443,8 @@
 .sync-error-item {
     margin-bottom: 2px;
     color: var(--color-danger);
-    font-family: "SF Mono", Consolas, monospace;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
     font-size: 12px;
     line-height: 20px;
     word-break: break-all;
@@ -467,63 +469,141 @@
 
 /* ==================== 核心指标卡片 ==================== */
 .metrics-section {
-    padding: 32px 0 32px;  /* v2.4: 增加上下留白，对标 TV */
+    padding: 12px 0 20px;
 }
 
 .external-update-date {
     font-size: 13px;
-    color: var(--tv-text-muted);
+    color: var(--text-tertiary);
     margin-bottom: 8px;
-    margin-top: -12px;
+    margin-top: 0;
 }
 
 .metrics-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 24px;  /* v2.4: 卡片间距 16→24 */
+    grid-template-columns: 1.28fr 1fr 1fr 1fr;
+    gap: 14px;
 }
 
-.metric-card { position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.02);
-    background: transparent;
-    /* TradingView style is very clean, often no border or very subtle */
+.metric-card {
+    position: relative;
+    min-width: 0;
+    padding: 20px 22px;
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: var(--radius-md);  /* v2.4: 8→12px */
-    padding: 20px 24px;  /* v2.4: x轴拉开至24px */
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    min-height: 116px;  /* v2.4: 降低卡片过长感 */
+    justify-content: flex-start;
+    transition: transform .22s var(--ease-spring), box-shadow .22s ease, border-color .22s ease;
 }
 
-.metric-card-wide {
-    min-width: 0;
+.metric-card:hover {
+    transform: translateY(-1.5px);
+    box-shadow: var(--shadow-card-hover);
+    border-color: rgba(15, 23, 42, 0.11);
+}
+
+.metric-alloc-group {
+    margin-top: auto;
+    padding-top: 14px;
+}
+
+.metric-alloc-bar {
+    height: 4px;
+    width: 100%;
+    border-radius: 99px;
+    background: #E2E7EE;
+    overflow: hidden;
+    margin-bottom: 9px;
+}
+
+#summary-alloc-fill {
+    width: 0;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--ink);
+}
+
+.metric-alloc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+}
+
+.metric-alloc-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.metric-alloc-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink);
+    flex-shrink: 0;
+}
+
+.metric-alloc-dot.is-cash { background: #B8C2CF; }
+
+.metric-alloc-val {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.metric-pill, .perf-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface-tile);
+    color: var(--text-secondary);
+    border-radius: var(--radius-xs);
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.metric-rate.positive { background: var(--up-red-light); }
+.metric-rate.negative { background: var(--down-green-light); }
+.overview-stat, .performance-metric-card, .metric-rate.negative, .tv-side-btn.sell.active {
+    --down-green: var(--down-green-on-tile);
 }
 
 .metric-label {
-    font-size: 14px;
-    /* v2.4 TV: 16→14px 降级标题存在感 */
-    font-weight: 400;
-    /* v2.4 TV: 500→400 */
-    color: var(--tv-text-strong);
-    /* v2.4 TV: #0F0F0F→#131722 */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
     line-height: 20px;
-    /* v2.4 TV: 24→20px */
-    margin-bottom: 8px;
-    /* v2.4 TV: 拉大和数值的间距 4→8px */
+    margin-bottom: 10px;
 }
 
 .metric-value {
-    font-size: 28px;
-    /* v2.4 TV: 24→28px 放大核心数字 */
+    font-size: 27px;
     font-weight: 700;
-    /* v2.4 TV: 600→700 加粗 */
-    color: var(--tv-text-strong);
-    /* v2.4 TV: #0F0F0F→#131722 */
-    line-height: 36px;
-    /* v2.4 TV: 28→36px */
+    color: var(--ink);
+    line-height: 1.15;
     margin-bottom: 0;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.5px;
+    letter-spacing: -0.026em;
+}
+
+.metric-card-total .metric-value {
+    font-size: 32px;
+    letter-spacing: -0.03em;
 }
 
 .metric-value .currency {
@@ -539,10 +619,15 @@
 
 .metric-sub {
     font-size: 12px;
-    color: var(--tv-text-muted);
+    color: var(--text-tertiary);
     /* TradingView subtext gray */
     margin-top: 8px;
     line-height: 16px;
+}
+
+.metric-card-wide .metric-sub-stack {
+    margin-top: auto;
+    padding-top: 10px;
 }
 
 .metric-sub-stack {
@@ -574,7 +659,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--tv-text-muted);
+    color: var(--text-tertiary);
 }
 
 .metric-kv-value {
@@ -665,7 +750,7 @@
 .overview-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 24px;
+    gap: 18px;
     margin-bottom: 32px;
 }
 
@@ -674,11 +759,11 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 20px 24px;
+    padding: 22px 24px;
     border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--bg-card);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    box-shadow: var(--shadow-card);
 }
 
 .overview-card-trend {
@@ -799,11 +884,16 @@
 .overview-stat-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 16px;
+    gap: 12px;
 }
 
 .overview-stat {
     min-width: 0;
+    padding: 15px 16px;
+    background: var(--surface-tile);
+    border: 1px solid var(--border-tile);
+    border-radius: 10px;
+    transition: background .16s ease;
 }
 
 .overview-stat-label {
@@ -935,7 +1025,8 @@
 
 .performance-grid {
     display: grid;
-    gap: 16px;
+    grid-auto-rows: 1fr;
+    gap: 12px;
 }
 
 .performance-grid-2 {
@@ -955,13 +1046,12 @@
 }
 
 .performance-metric-card {
-    min-height: 92px;
+    min-height: 112px;
     min-width: 0;
     padding: 16px 18px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--bg-card);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    border: 1px solid var(--border-tile);
+    border-radius: 10px;
+    background: var(--surface-tile);
 }
 
 .performance-metric-label {
@@ -991,7 +1081,7 @@
     word-break: break-word;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1120px) {
     .performance-grid-5,
     .performance-grid-4 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1095,11 +1185,13 @@
 
 @media (max-width: 768px) {
     .performance-period-toolbar {
-        display: block;
+        display: flex;
     }
 
-    .performance-period-range {
-        margin-top: 12px;
+    #performance-period-section .performance-period-range {
+        margin-top: 4px;
+        padding-left: 0;
+        border-left: none;
     }
 }
 
@@ -1109,8 +1201,8 @@
     }
 
     .performance-updated-to {
-        margin-top: -12px;
-        margin-bottom: 16px;
+        margin-top: 4px;
+        margin-bottom: 12px;
     }
 
     .performance-grid-2,
@@ -1153,7 +1245,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     width: 100%;
     border: 0;
     padding: 0;
@@ -1161,6 +1253,11 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+}
+
+.data-table th.num-col .table-sort-button {
+    justify-content: flex-end;
+    gap: 4px;
 }
 
 .sort-arrows {
@@ -1198,7 +1295,6 @@
     color: var(--text-primary);
 }
 
-.market-table-wrapper,
 #market-panel-market,
 #market-panel-technical,
 #market-panel-fundamental,
@@ -1215,33 +1311,7 @@
     align-items: center;
 }
 
-#market-panel-market .data-table th,
-#market-panel-market .data-table td,
-#market-panel-technical .data-table th,
-#market-panel-technical .data-table td,
-#market-panel-fundamental .data-table th,
-#market-panel-fundamental .data-table td {
-    text-align: center;
-}
-
-#market-panel-market .data-table th:first-child,
-#market-panel-market .data-table td:first-child,
-#market-panel-technical .data-table th:first-child,
-#market-panel-technical .data-table td:first-child,
-#market-panel-fundamental .data-table th:first-child,
-#market-panel-fundamental .data-table td:first-child {
-    text-align: left;
-}
-
-/* 数字列右对齐：td.number 与其表头 th.num-col 同侧 */
-#market-panel-market .data-table th.num-col,
-#market-panel-market .data-table td.number,
-#market-panel-technical .data-table th.num-col,
-#market-panel-technical .data-table td.number,
-#market-panel-fundamental .data-table th.num-col,
-#market-panel-fundamental .data-table td.number {
-    text-align: right;
-}
+/* 行情三视图表格对齐直接复用 components.css 全站规则（文本左对齐、th.num-col/td.number 右对齐） */
 
 .required-mark {
     color: var(--color-danger);
@@ -1475,7 +1545,8 @@
 }
 
 .am-lookup-item__code {
-    font-family: "SF Mono", Consolas, monospace;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
     font-weight: 700;
     font-size: 13px;
 }
@@ -1758,31 +1829,31 @@
     line-height: 1.4;
 }
 
-/* 卖出按钮 - 红色?*/
+/* 卖出 */
 .tv-side-btn.sell {
-    color: #f23645;
+    color: var(--down-green);
 }
 
 .tv-side-btn.sell.active {
-    background: #ffebec;
-    color: #f23645;
+    color: var(--down-green);
+    background: var(--down-green-light);
 }
 
-/* 买入按钮 - 蓝色 */
+/* 买入 */
 .tv-side-btn.buy {
-    color: #2962ff;
+    color: var(--up-red);
 }
 
 .tv-side-btn.buy.active {
-    background: #e3effd;
-    color: #2962ff;
+    color: var(--up-red);
+    background: var(--up-red-light);
 }
 
 .tv-side-btn:hover:not(.active) {
     background: var(--bg-hover);
 }
 
-/* 标签与字符计数同?*/
+/* 标签与字符计数同行*/
 .tv-label-row {
     display: flex;
     justify-content: space-between;
@@ -1790,7 +1861,7 @@
     margin-bottom: 8px;
 }
 
-/* 交易弹窗底部按钮 - 右对?*/
+/* 交易弹窗底部按钮右对齐*/
 .trade-modal-footer {
     justify-content: flex-end;
 }
@@ -2037,13 +2108,13 @@
     width: 100% !important;
 }
 
-/* 4. 修复表头粘性吸顶及文字透底重合、变形 */
+/* 4. 修复表头粘性吸顶及文字透底重合、变形（与全站表格 40px / --surface-header / 1px 底线统一） */
 #assetManagerTable thead th {
     position: sticky !important;
     top: 0 !important;              /* 在弹窗溢出容器内吸顶，top 必须设为 0 */
-    background-color: var(--bg-card) !important; /* 实体不透明背景色，防止滚上来的数据透底重合 */
+    background-color: var(--surface-header) !important; /* 实体不透明背景色，防止滚上来的数据透底重合 */
     z-index: 10 !important;         /* 确保悬浮在数据行之上 */
-    border-bottom: 1.5px solid var(--border) !important; /* 精致表头分割线 */
+    border-bottom: 1px solid var(--border) !important; /* 与全站表格统一的表头分割线 */
 }
 
 /* 5. 提升优先级，防止 padding-left 被常规表单样式覆盖，解决放大镜与 Placeholder 重叠 */
@@ -2502,7 +2573,8 @@
 .ds-secret-input {
     width: 100%;
     padding-right: 52px;
-    font-family: "SF Mono", Consolas, monospace;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
     font-size: 13px;
 }
 
@@ -2824,4 +2896,199 @@
 
 .trade-sell-all-btn:hover {
     color: var(--primary-hover);
+}
+
+.perf-group-card, #performance-period-section,
+.table-container, .market-table-wrapper, #transactions-orders-panel,
+#transactions-corporate-actions-panel, #transactions-cash-flows-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+}
+.perf-group-card { padding: 18px 20px; }
+#performance-period-section { padding: 0; }
+.performance-period-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 20px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+}
+.performance-period-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.performance-period-summary {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+}
+#performance-period-switcher { margin: 0; }
+#performance-period-switcher .sub-tab-item {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 6px;
+    color: var(--text-secondary);
+}
+#performance-period-switcher .sub-tab-item:hover {
+    background: var(--surface-tile);
+    color: var(--ink);
+}
+#performance-period-switcher .sub-tab-item.active {
+    background: var(--surface-tile);
+    border-color: var(--border-strong);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: none;
+}
+#performance-period-section .performance-period-range {
+    padding-left: 10px;
+    border-left: 1px solid var(--border);
+}
+#performance-period-section .performance-period-range .form-input {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 9px;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+#performance-period-section .performance-period-btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 12px;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-weight: 500;
+}
+#performance-period-section .performance-period-btn-ghost {
+    background: var(--surface-tile);
+    border-color: transparent;
+    color: var(--text-secondary);
+}
+#performance-period-section .performance-period-btn-ghost:hover {
+    background: var(--surface-tile-hover);
+    color: var(--ink);
+}
+.perf-nav-pill { margin-left: 8px; }
+.performance-period-table-wrap { border: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.performance-period-table {
+    min-width: 1080px;
+    color: var(--text-primary);
+}
+.performance-period-table thead th {
+    height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--surface-header);
+    border-bottom: 1px solid var(--border);
+}
+.performance-period-table th:first-child,
+.performance-period-table td:first-child {
+    padding-left: 20px;
+}
+.performance-period-table th:last-child,
+.performance-period-table td:last-child {
+    padding-right: 20px;
+}
+.performance-period-table tbody tr {
+    border-bottom: 1px solid rgba(15, 23, 42, 0.045);
+    transition: background 0.14s ease;
+    cursor: pointer;
+}
+.performance-period-table tbody tr:last-child {
+    border-bottom: none;
+}
+.performance-period-table tbody tr:hover {
+    background-color: #F6F8FB;
+}
+.performance-period-table tbody tr.is-selected,
+.performance-period-table tbody tr.is-selected:hover {
+    background-color: #EFF3F7;
+}
+.performance-period-table tbody tr.is-selected > td:first-child {
+    box-shadow: inset 3px 0 0 var(--ink);
+}
+.performance-period-table tbody td {
+    height: 48px;
+    padding: 8px 12px;
+    font-size: 13px;
+    border-bottom: none;
+}
+.performance-period-table tbody td:first-child {
+    font-weight: 600;
+    color: var(--ink);
+}
+.performance-period-table tbody td:nth-child(2) {
+    color: var(--text-secondary);
+}
+.performance-period-table tbody td:nth-child(3),
+.performance-period-table tbody td:nth-child(4) {
+    font-weight: 600;
+}
+.performance-period-table tbody td:nth-child(n+5) {
+    font-weight: 500;
+}
+.performance-period-table tbody tr.performance-period-empty-row {
+    cursor: default;
+}
+.performance-period-table tbody tr.performance-period-empty-row:hover {
+    background: transparent;
+}
+.performance-period-table tbody td.performance-period-empty {
+    height: auto;
+    padding: 28px 20px;
+    color: var(--text-tertiary);
+    font-weight: 400;
+    text-align: center;
+}
+#transactions-orders-panel > .trade-order-side-filter,
+#transactions-cash-flows-panel > .cash-flow-type-filter {
+    width: 100%;
+    padding: 12px 20px;
+    margin: 0;
+    border-bottom: 1px solid var(--border);
+}
+#transactions-orders-panel .data-table thead th:first-child,
+#transactions-orders-panel .data-table thead th:last-child,
+#transactions-cash-flows-panel .data-table thead th:first-child,
+#transactions-cash-flows-panel .data-table thead th:last-child {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+.overview-stat:hover, .performance-metric-card:hover { background: var(--surface-tile-hover); }
+:is(#overview-trend-range, #performance-period-switcher, #tradeOrderSideFilter, #cashFlowTypeFilter) {
+    padding: 0;
+    background: transparent;
+    flex-wrap: wrap;
+}
+:is(#overview-trend-range, #performance-period-switcher, #tradeOrderSideFilter, #cashFlowTypeFilter) .sub-tab-item {
+    border-radius: var(--radius-xs);
+}
+:is(#overview-trend-range, #performance-period-switcher, #tradeOrderSideFilter, #cashFlowTypeFilter) .active {
+    background: var(--surface-tile);
+    border-color: var(--border-strong);
+    font-weight: 600;
+    box-shadow: none;
+}
+@media (max-width: 768px) {
+    .overview-stat { padding: 12px 9px; }
+    #performance-period-section .performance-period-range {
+        margin-top: 4px;
+        padding-left: 0;
+        border-left: none;
+    }
+    .market-view-header, .market-panoramic-control-bar { flex-wrap: wrap; }
+    .market-panoramic-control-bar { height: auto !important; gap: 8px; }
+    .market-panoramic-control-bar .flex-spacer { display: none; }
 }

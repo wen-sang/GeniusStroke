@@ -409,7 +409,10 @@ async function cancelDividendTaxFlow(flowId) {
         ? `股息红利税 ${assetLabel}${formatCurrency(target.amount)}（${target.biz_date}）`
         : `股息红利税 #${normalizedId}`;
 
-    if (!window.confirm(`确认作废 ${targetLabel} 吗？此操作会同步重建账户状态。`)) {
+    if (!await confirmWithModal({
+        title: '确认作废股息红利税', message: `确认作废 ${targetLabel} 吗？`,
+        warningText: '此操作会同步重建账户状态。', confirmText: '确认作废', confirmVariant: 'danger'
+    })) {
         return;
     }
 
@@ -472,7 +475,10 @@ async function submitDividendTax() {
         ? amount - (dividendTaxModalState.originalAmount || 0)
         : amount;
     const afterCash = (state.currentCashBalance || 0) - cashDeductionDelta;
-    if (cashDeductionDelta > 0 && afterCash < 0 && !window.confirm(`扣税后可用现金将为 ${formatCurrency(afterCash)}，确认继续吗？`)) {
+    if (cashDeductionDelta > 0 && afterCash < 0 && !await confirmWithModal({
+        title: '可用现金不足提示', message: `扣税后可用现金将为 ${formatCurrency(afterCash)}，确认继续吗？`,
+        warningText: '确认后可用现金将变为负数，请核对资金记录。', confirmText: '继续保存', confirmVariant: 'primary'
+    })) {
         return;
     }
 

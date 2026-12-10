@@ -146,8 +146,8 @@ async function loadMarketRows(loadContext = null, append = false) {
     const rowsHtml = items.map(item => `
         <tr>
             <td>${escapeHtml(item.trade_date)}</td>
-            <td class="stock-code center">${escapeHtml(item.code)}</td>
-            <td class="stock-name center cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
+            <td class="stock-code">${escapeHtml(item.code)}</td>
+            <td class="stock-name cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
             <td class="number">${formatNumber(item.close)}</td>
             <td class="number ${getColorClass(item.return_22d)}">${formatPercent(item.return_22d)}</td>
             <td class="number ${getColorClass(item.return_60d)}">${formatPercent(item.return_60d)}</td>
@@ -223,8 +223,8 @@ async function loadTechnicalRows(loadContext = null, append = false) {
     const rowsHtml = items.map(item => `
         <tr>
             <td>${escapeHtml(item.trade_date)}</td>
-            <td class="stock-code center">${escapeHtml(item.code)}</td>
-            <td class="stock-name center cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
+            <td class="stock-code">${escapeHtml(item.code)}</td>
+            <td class="stock-name cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
             <td class="number">${formatNumber(item.close)}</td>
             <td class="number">${formatNumber(item.ma5)}</td>
             <td class="number">${formatNumber(item.ma10)}</td>
@@ -294,11 +294,11 @@ async function loadFundamentalRows(loadContext = null, append = false) {
         return `
         <tr>
             <td>${escapeHtml(item.trade_date)}</td>
-            <td class="stock-code center">${escapeHtml(item.code)}</td>
-            <td class="stock-name center cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
+            <td class="stock-code">${escapeHtml(item.code)}</td>
+            <td class="stock-name cell-name" title="${escapeHtmlAttr(item.name)}">${escapeHtml(item.name)}</td>
             <td class="number ${peClass}">${formatNumber(item.pe_ttm)}</td>
             <td class="number">${formatNumber(item.pb)}</td>
-            <td class="number ${posClass}">${formatPercent(item.pe_pos_5y)}</td>
+            <td class="number ${posClass}">${formatPercent(item.pe_pos_5y, false)}</td>
             <td class="number">${formatNumber(item.pe_low_20)}</td>
             <td class="number">${formatNumber(item.pe_mid_50)}</td>
             <td class="number">${formatNumber(item.pe_high_80)}</td>

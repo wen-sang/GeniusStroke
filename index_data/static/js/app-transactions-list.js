@@ -411,7 +411,7 @@ async function loadTradeOrders(loadContext = null, append = false) {
             <td>${escapeHtml(item.biz_date || '--')}</td>
             <td class="stock-code">${escapeHtml(item.asset_code || '--')}</td>
             <td class="stock-name cell-name" title="${escapeHtmlAttr(item.asset_name || '')}">${escapeHtml(item.asset_name || '--')}</td>
-            <td class="${getTradeOrderTypeClass(item)}">${escapeHtml(item.display_type || '--')}</td>
+            <td class="center ${getTradeOrderTypeClass(item)}">${escapeHtml(item.display_type || '--')}</td>
             <td class="number">${escapeHtml(String(getTradeOrderPriceText(item)))}</td>
             <td class="number">${escapeHtml(String(getTradeOrderQuantityText(item)))}</td>
             <td class="number">${escapeHtml(String(getTradeOrderAmountText(item)))}</td>
@@ -468,11 +468,11 @@ async function loadCorporateActionRows(loadContext = null, append = false) {
             <td>${escapeHtml(item.biz_date || '--')}</td>
             <td class="stock-code">${escapeHtml(item.asset_code || '--')}</td>
             <td class="stock-name cell-name" title="${escapeHtmlAttr(item.asset_name || '')}">${escapeHtml(item.asset_name || '--')}</td>
-            <td>${escapeHtml(item.display_type || '--')}</td>
+            <td class="center">${escapeHtml(item.display_type || '--')}</td>
             <td>${item.row_kind === 'stock_corporate_action_bundle' ? getStockBundleSummaryText(item) : getCorporateActionSummaryText(item)}</td>
             <td class="center">${getCorporateActionStatusChip(item.status || 'PENDING')}</td>
             <td>${getCorporateActionErrorText(item)}</td>
-            <td>${item.remark ? escapeHtml(item.remark) : '--'}</td>
+            <td class="transaction-remark-cell" title="${escapeHtmlAttr(item.remark || '')}">${item.remark ? escapeHtml(item.remark) : '--'}</td>
             <td class="center">${getCorporateActionActionHtml(item)}</td>
         </tr>
     `).join('');
@@ -607,8 +607,8 @@ async function loadCashFlowRows(loadContext = null, append = false) {
             <td>${escapeHtml(item.biz_date || '--')}</td>
             <td class="stock-code">${escapeHtml(item.asset_code || '--')}</td>
             <td class="stock-name cell-name" title="${escapeHtmlAttr(item.asset_name || '')}">${escapeHtml(item.asset_name || '--')}</td>
-            <td>${escapeHtml(item.display_type || item.flow_type || '--')}</td>
-            <td>${escapeHtml(getCashFlowDirectionText(item))}</td>
+            <td class="center">${escapeHtml(item.display_type || item.flow_type || '--')}</td>
+            <td class="center">${escapeHtml(getCashFlowDirectionText(item))}</td>
             ${getCashFlowSignedAmountHtml(item)}
             <td class="center">${getCorporateActionStatusChip(item.status || 'ACTIVE')}</td>
             <td class="transaction-remark-cell" title="${escapeHtmlAttr(remarkText)}">${remarkText ? escapeHtml(remarkText) : '--'}</td>

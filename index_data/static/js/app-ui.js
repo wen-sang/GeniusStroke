@@ -23,8 +23,7 @@ document.addEventListener('click', (e) => {
 // 通过 MutationObserver 监听 .modal-overlay 的 active 类变化统一挂接，
 // 避免逐个改动分散的 openXxxModal/closeXxxModal 开关函数。
 const modalFocusState = {
-    activeModal: null,
-    returnFocusEl: null
+    activeModal: null
 };
 
 function getModalFocusables(overlay) {
@@ -55,15 +54,16 @@ function handleModalFocusTrapKeydown(e) {
 
 function trapModalFocus(overlay) {
     modalFocusState.activeModal = overlay;
-    modalFocusState.returnFocusEl = document.activeElement;
+    overlay.returnFocusEl = document.activeElement;
     const focusables = getModalFocusables(overlay);
     if (focusables.length > 0) focusables[0].focus();
 }
 
-function releaseModalFocus() {
+function releaseModalFocus(overlay) {
     modalFocusState.activeModal = null;
-    const target = modalFocusState.returnFocusEl;
-    modalFocusState.returnFocusEl = null;
+    const target = overlay.returnFocusEl;
+    overlay.returnFocusEl = null;
+    modalFocusState.activeModal = target?.closest('.modal-overlay.active') ?? null;
     if (target && document.contains(target) && typeof target.focus === 'function') {
         target.focus();
     }
@@ -96,7 +96,7 @@ function initModalFocusManagement() {
             if (isActive && modalFocusState.activeModal !== overlay) {
                 trapModalFocus(overlay);
             } else if (!isActive && modalFocusState.activeModal === overlay) {
-                releaseModalFocus();
+                releaseModalFocus(overlay);
             }
         });
         syncModalScrollLock();
@@ -174,46 +174,60 @@ function showToast(type, message) {
 }
 
 // 确认弹窗
-function openConfirmModal(targetText, onConfirm, successMessage = '已删除') {
+let confirmCancelHandler = null;
+
+function openConfirmModal(targetText, onConfirm, successMessage = '已删除', options = {}) {
     const modal = document.getElementById('confirmModal');
-    const target = document.getElementById('confirmTarget');
-
-    // 注入被删除的对象信息
-    target.textContent = targetText;
-
-    // 绑定确认/取消事件（每次打开重新绑定，避免事件堆积）
-    const okBtn = document.getElementById('confirmOkBtn');
-    const cancelBtn = document.getElementById('confirmCancelBtn');
-
-    const handleConfirm = async () => {
-        okBtn.classList.add('is-loading');
-        okBtn.disabled = true;
+    const ok = document.getElementById('confirmOkBtn');
+    const cancel = document.getElementById('confirmCancelBtn');
+    if (modal.classList.contains('active')) return false;
+    setText('confirmModalTitle', options.title ?? '确认删除');
+    setText('confirmPrefix', options.message ?? options.prefixText ?? '确定要删除档案 ');
+    setText('confirmTarget', options.message ? '' : targetText);
+    setText('confirmSuffix', options.message ? '' : (options.suffixText ?? ' 吗？'));
+    const warning = modal.querySelector('.confirm-warning');
+    warning.textContent = options.warningText ?? '此操作不可撤销，如存在关联交易记录将无法删除。';
+    warning.hidden = !warning.textContent;
+    ok.textContent = options.confirmText ?? '确认删除';
+    ok.className = options.confirmVariant === 'primary' ? 'modal-btn-confirm' : 'modal-btn-danger';
+    confirmCancelHandler = options.onCancel;
+    cancel.onclick = closeConfirmModal;
+    ok.onclick = async () => {
+        if (ok.disabled) return;
+        ok.disabled = true;
+        ok.classList.add('is-loading');
         try {
             await onConfirm();
+            ok.disabled = false;
+            confirmCancelHandler = null;
             closeConfirmModal();
-            showToast('success', successMessage);
+            if (successMessage !== null) showToast('success', successMessage);
         } catch (err) {
-            okBtn.classList.remove('is-loading');
-            okBtn.disabled = false;
-            showToast('error', `删除失败：${err.message}`);
+            ok.disabled = false;
+            ok.classList.remove('is-loading');
+            showToast('error', `${options.errorPrefix ?? '操作失败'}：${err.message}`);
         }
     };
-
-    // 每次重新绑定（先克隆节点移除旧监听）
-    const newOkBtn = okBtn.cloneNode(true);
-    okBtn.parentNode.replaceChild(newOkBtn, okBtn);
-    newOkBtn.addEventListener('click', handleConfirm);
-    cancelBtn.onclick = closeConfirmModal;
-
-    // 显示
     modal.classList.add('active');
-    // 焦点移到取消按钮（更安全，防止 Enter 键误确认）
-    setTimeout(() => cancelBtn.focus(), 50);
+    return true;
 }
 
 function closeConfirmModal() {
-    const modal = document.getElementById('confirmModal');
-    modal.classList.remove('active');
+    const ok = document.getElementById('confirmOkBtn');
+    if (ok.disabled) return;
+    document.getElementById('confirmModal').classList.remove('active');
+    ok.className = 'modal-btn-danger';
+    confirmCancelHandler?.();
+    confirmCancelHandler = null;
+}
+
+function confirmWithModal(options) {
+    return new Promise(resolve => {
+        const opened = openConfirmModal('', () => resolve(true), null, {
+            ...options, onCancel: () => resolve(false)
+        });
+        if (!opened) resolve(false);
+    });
 }
 
 // 加载弹窗
@@ -332,6 +346,8 @@ function toggleTransactionMenu(event) {
     if (event) event.stopPropagation();
     const menu = document.getElementById('transactionMenu');
     if (!menu) return;
+    closeAccountMenu();
+    closePositionActionMenus();
     menu.classList.toggle('hidden');
 }
 
