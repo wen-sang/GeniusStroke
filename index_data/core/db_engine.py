@@ -63,6 +63,8 @@ class DatabaseEngine:
             check_same_thread=False,  # 允许跨线程复用
         )
         conn.execute("PRAGMA query_only=1;")
+        conn.execute("PRAGMA cache_size=-65536;")
+        conn.execute("PRAGMA temp_store=MEMORY;")
         return conn
 
     def _should_refresh_read_connection(self):

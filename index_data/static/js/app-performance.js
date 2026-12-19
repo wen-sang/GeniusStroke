@@ -55,7 +55,7 @@ async function loadPerformance(loadContext = null) {
     if (isStaleContentLoad(loadContext, 'performance')) return;
 
     resetPerformanceView();
-    const data = await fetchApi(`/account/performance?account_id=${state.currentAccount}`);
+    const data = await apiReadCache.get(`/account/performance?account_id=${state.currentAccount}`);
     if (isStaleContentLoad(loadContext, 'performance')) return;
     if (!data) return;
 
@@ -234,7 +234,13 @@ async function loadPerformancePeriods(loadContext = null) {
         params.set('end_date', performancePeriodState.endDate);
     }
 
-    const data = await fetchApi(`/account/performance/periods?${params.toString()}`);
+    const endpoint = `/account/performance/periods?${params.toString()}`;
+    const data = performancePeriodState.period === 'month'
+        ? await apiReadCache.get(endpoint)
+        : await fetchApi(endpoint);
+    // 缓存中的月数据可能先于上一次日请求返回。
+    if (params.get('granularity') !== performancePeriodState.period
+        || params.get('account_id') !== String(state.currentAccount)) return;
     if (isStaleContentLoad(loadContext, 'performance')) return;
     if (!data) return;
 
@@ -287,6 +293,7 @@ function renderPerformancePeriods(items) {
 
     updatePerformancePeriodSummary(items.length);
 
+    const frag = document.createDocumentFragment();
     items.slice().reverse().forEach((item) => {
         const row = document.createElement('tr');
         appendPeriodCell(row, item.period_label);
@@ -308,8 +315,9 @@ function renderPerformancePeriods(items) {
         );
         appendPeriodCell(row, String(item.total_trade_count || 0));
         appendPeriodCell(row, formatHoldingDays(item.average_holding_days));
-        tbody.appendChild(row);
+        frag.appendChild(row);
     });
+    tbody.appendChild(frag);
 }
 
 function appendPeriodCell(row, text, colorValue = null) {

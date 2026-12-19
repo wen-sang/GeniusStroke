@@ -141,6 +141,16 @@ Index(
     dat_external_asset_catalog.c.asset_code,
     dat_external_asset_catalog.c.exchange,
 )
+Index(
+    "idx_external_catalog_active_search",
+    dat_external_asset_catalog.c.source_id,
+    dat_external_asset_catalog.c.is_active,
+    dat_external_asset_catalog.c.asset_code,
+    dat_external_asset_catalog.c.external_symbol,
+    dat_external_asset_catalog.c.asset_name,
+    dat_external_asset_catalog.c.asset_type,
+    dat_external_asset_catalog.c.exchange,
+)
 Index("idx_external_catalog_name", dat_external_asset_catalog.c.asset_name)
 Index(
     "idx_external_catalog_sync",

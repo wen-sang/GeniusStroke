@@ -160,7 +160,7 @@ function resetOverviewPerformance() {
 
 async function loadOverviewPerformance(loadContext = null) {
     resetOverviewPerformance();
-    const data = await fetchApi(`/account/performance?account_id=${state.currentAccount}`);
+    const data = await apiReadCache.get(`/account/performance?account_id=${state.currentAccount}`);
     if (isStaleContentLoad(loadContext, 'overview')) return;
     if (!data) {
         setOverviewNote('performance', '加载失败，请稍后重试');
@@ -196,7 +196,7 @@ function renderOverviewPerformance(data) {
 async function loadOverviewMonthly(loadContext = null) {
     const chartEl = document.getElementById('overview-monthly-chart');
     setOverviewChartStatus('monthly', 'loading');
-    const data = await fetchApi(
+    const data = await apiReadCache.get(
         `/account/performance/periods?account_id=${state.currentAccount}&granularity=month`
     );
     if (isStaleContentLoad(loadContext, 'overview')) return;

@@ -174,14 +174,17 @@ function setupGlobalActionBindings() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const initialization = Promise.allSettled([
+        initAccountContext(),
+        initDataSyncUI(),
+        typeof initDatasourceConfigUI === 'function' && initDatasourceConfigUI()
+    ]);
     setupGlobalActionBindings();
     initializeTradeDateDefault();
     initTabs();
     initTradeModal();
     initCorporateActionModal();
     if (typeof initAssetManagerEvents === 'function') initAssetManagerEvents();
-    await initDataSyncUI();
-    if (typeof initDatasourceConfigUI === 'function') await initDatasourceConfigUI();
     Object.keys(listPaginationState).forEach((key) => updatePaginationUI(key));
 
     // v3.5: 绑定表格行的排他选中与再次点击取消（事件委托，排除空态/骨架行）
@@ -207,5 +210,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
-    await initAccountContext();
+    const results = await initialization;
+    results.forEach(result => {
+        if (result.status === 'rejected') console.error(result.reason);
+    });
 });

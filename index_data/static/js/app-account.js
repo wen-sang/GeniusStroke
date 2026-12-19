@@ -192,6 +192,7 @@ async function refreshAccountList({ keepCurrent = true, preferredAccountId = nul
     let selected = state.accountList.find((acc) => acc.account_id === desiredId);
     if (!selected) selected = state.accountList[0];
 
+    if (state.currentAccount !== selected.account_id) apiReadCache.invalidateAll();
     state.currentAccount = selected.account_id;
     state.currentAccountName = selected.account_name || 'Default';
     state.currentAccountSummary = null;
@@ -209,6 +210,7 @@ async function refreshAccountList({ keepCurrent = true, preferredAccountId = nul
 function switchAccount(accountId) {
     const selected = state.accountList.find((acc) => acc.account_id === Number(accountId));
     if (!selected) return;
+    apiReadCache.invalidateAll();
     state.currentAccount = selected.account_id;
     state.currentAccountName = selected.account_name || 'Default';
     state.currentAccountSummary = null;

@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime, timedelta
-from math import isfinite, sqrt
-from statistics import pstdev
+from bisect import bisect_left, bisect_right
+from datetime import date, timedelta
+from math import fsum, isfinite, sqrt
 from typing import Dict, List, Optional, Tuple
 
 from core.trade.history_rebuild_calculator import AccountHistoryRebuildCalculator
@@ -165,12 +165,16 @@ class AccountPerformanceService:
         else:
             buckets = self._group_rows_by_period(filtered_rows, granularity)
 
+        # DAO 按成交时间升序返回，闭区间切片保留桶内非交易日和同日多笔卖单。
+        sell_dates = [str(order.get("trade_time") or "")[:10] for order in sell_orders]
         items = []
         for label, bucket_rows in buckets:
             first_idx = segment_index[bucket_rows[0]["trade_date"]]
             baseline_row = segment_rows[first_idx - 1] if first_idx > 0 else None
+            left = bisect_left(sell_dates, bucket_rows[0]["trade_date"])
+            right = bisect_right(sell_dates, bucket_rows[-1]["trade_date"])
             items.append(
-                self._build_period_item(label, bucket_rows, baseline_row, sell_orders, cash_flows)
+                self._build_period_item(label, bucket_rows, baseline_row, sell_orders[left:right], cash_flows)
             )
 
         return {
@@ -230,7 +234,7 @@ class AccountPerformanceService:
         """区间基准日：最新数据日回推 N 个自然月（目标月没有该日时取月末）；本月取上月最后一天；今年取上一年 12-31；全部没有基准日。"""
         if range_key == "all":
             return None
-        end = datetime.strptime(end_date, "%Y-%m-%d").date()
+        end = date.fromisoformat(end_date)
         if range_key == "mtd":
             # 基准点 = 上月最后一个交易日，区间与周期视图（月）的最新一桶相同
             return (end.replace(day=1) - timedelta(days=1)).isoformat()
@@ -297,7 +301,7 @@ class AccountPerformanceService:
             return trade_date[:7]
         if granularity == "year":
             return trade_date[:4]
-        iso_year, iso_week, _ = datetime.strptime(trade_date, "%Y-%m-%d").date().isocalendar()
+        iso_year, iso_week, _ = date.fromisoformat(trade_date).isocalendar()
         return f"{iso_year}-W{iso_week:02d}"
 
     def _build_period_item(
@@ -305,7 +309,7 @@ class AccountPerformanceService:
         label: str,
         bucket_rows: List[Dict],
         baseline_row: Optional[Dict],
-        sell_orders: List[Dict],
+        bucket_sell_orders: List[Dict],
         cash_flows: List[Dict],
     ) -> Dict:
         period_start = bucket_rows[0]["trade_date"]
@@ -326,11 +330,6 @@ class AccountPerformanceService:
         )
         cumulative_mwr = self._calculate_cumulative_mwr(annualized_xirr, calendar_days)
 
-        bucket_sell_orders = [
-            order
-            for order in sell_orders
-            if period_start <= str(order.get("trade_time") or "")[:10] <= period_end
-        ]
         trade_quality = self._calculate_trade_quality(bucket_sell_orders)
         if len(bucket_sell_orders) < self.MIN_TRADE_QUALITY_SAMPLES:
             trade_quality["win_rate"] = None
@@ -483,7 +482,9 @@ class AccountPerformanceService:
         ]
         if len(returns) < 20:
             return None
-        return pstdev(returns) * sqrt(252.0)
+        mean = fsum(returns) / len(returns)
+        variance = sum((value - mean) ** 2 for value in returns) / len(returns)
+        return sqrt(variance) * sqrt(252.0)
 
     def _calculate_trade_quality(self, sell_orders: List[Dict]) -> Dict:
         realized_values = [
@@ -541,27 +542,35 @@ class AccountPerformanceService:
                 order["holding_days"] = days.get(order["order_id"])
 
     def _calculate_average_holding_days(self, sell_orders: List[Dict]) -> Optional[float]:
+        dates: dict[str, Optional[date]] = {}
+
+        def parse(value: object) -> Optional[date]:
+            key = str(value or "")[:10]
+            if key not in dates:
+                try:
+                    dates[key] = date.fromisoformat(key)
+                except ValueError:
+                    dates[key] = None
+            return dates[key]
+
         holding_days = []
         for order in sell_orders:
             days = order.get("holding_days")
             if isinstance(days, (int, float)) and isfinite(days) and days >= 0:
                 holding_days.append(days)
                 continue
-            sell_date = self._parse_order_date(order.get("trade_time"))
-            buy_date = self._parse_order_date(order.get("buy_trade_time"))
+            sell_date = parse(order.get("trade_time"))
+            buy_date = parse(order.get("buy_trade_time"))
             if sell_date is None or buy_date is None:
                 continue
             holding_days.append(max((sell_date - buy_date).days, 0))
         return sum(holding_days) / len(holding_days) if holding_days else None
 
-    def _parse_order_date(self, value) -> Optional[datetime]:
-        if not value:
-            return None
-        return datetime.strptime(str(value)[:10], "%Y-%m-%d")
-
     def _calendar_days(self, start_date: str, end_date: str) -> int:
-        start = datetime.strptime(start_date, "%Y-%m-%d")
-        end = datetime.strptime(end_date, "%Y-%m-%d")
+        if start_date == end_date:
+            return 1
+        start = date.fromisoformat(start_date)
+        end = date.fromisoformat(end_date)
         return max((end - start).days + 1, 0)
 
     def _to_optional_float(self, value) -> Optional[float]:

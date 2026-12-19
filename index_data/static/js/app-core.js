@@ -300,6 +300,33 @@ function createRequestSignal(externalSignal, timeoutMs = API_TIMEOUT_MS) {
     };
 }
 
+// 仅用于总览与绩效共享的只读结果，endpoint 已含账户和全部查询参数。
+const apiReadCache = (() => {
+    const entries = new Map();
+    let dataRevision = 0;
+
+    function get(endpoint) {
+        const cached = entries.get(endpoint);
+        if (cached && Date.now() < cached.expires) return cached.promise;
+
+        const revision = dataRevision;
+        const promise = fetchApi(endpoint).then(data => {
+            if (revision !== dataRevision) return null;
+            if (!data && entries.get(endpoint)?.promise === promise) entries.delete(endpoint);
+            return data;
+        });
+        entries.set(endpoint, { promise, expires: Date.now() + 60000 });
+        return promise;
+    }
+
+    function invalidateAll() {
+        dataRevision++;
+        entries.clear();
+    }
+
+    return { get, invalidateAll };
+})();
+
 async function fetchApi(endpoint, options = {}) {
     const { timeoutMs = API_TIMEOUT_MS, signal: externalSignal, ...fetchOptions } = options;
     const { signal, cleanup } = createRequestSignal(externalSignal, timeoutMs);
@@ -313,6 +340,7 @@ async function fetchApi(endpoint, options = {}) {
             const error = await response.json();
             throw new Error(error.detail || 'API request failed');
         }
+        if (fetchOptions.method && fetchOptions.method !== 'GET') apiReadCache.invalidateAll();
         return await response.json();
     } catch (error) {
         if (error && error.name === 'AbortError') {
@@ -342,6 +370,7 @@ async function fetchApiOrThrow(endpoint, options = {}) {
         if (!response.ok) {
             throw new Error(result.detail || 'API request failed');
         }
+        if (fetchOptions.method && fetchOptions.method !== 'GET') apiReadCache.invalidateAll();
         return result;
     } finally {
         cleanup();

@@ -105,10 +105,16 @@ class AssetCatalogDAO(BaseDAO):
         count_sql = f"""
             SELECT COUNT(*)
             FROM dat_external_asset_catalog c
-            LEFT JOIN sys_asset_meta m ON m.asset_code = c.asset_code
             WHERE {where_sql}
         """
         query_sql = f"""
+            WITH page AS (
+                SELECT c.catalog_id
+                FROM dat_external_asset_catalog c
+                WHERE {where_sql}
+                ORDER BY c.asset_code ASC, c.external_symbol ASC
+                LIMIT ? OFFSET ?
+            )
             SELECT
                 c.catalog_id,
                 c.source_id,
@@ -124,14 +130,12 @@ class AssetCatalogDAO(BaseDAO):
                 c.is_active,
                 CASE WHEN m.asset_code IS NULL THEN 0 ELSE 1 END AS already_added,
                 r.source_id AS current_route_source_id
-            FROM dat_external_asset_catalog c
+            FROM page JOIN dat_external_asset_catalog c ON c.catalog_id = page.catalog_id
             LEFT JOIN sys_asset_meta m ON m.asset_code = c.asset_code
             LEFT JOIN sys_data_router r
                 ON r.asset_code = c.asset_code
                AND r.interface = 'daily_bar'
-            WHERE {where_sql}
             ORDER BY c.asset_code ASC, c.external_symbol ASC
-            LIMIT ? OFFSET ?
         """
 
         with self.db_engine.get_connection(readonly=True) as conn:
@@ -170,12 +174,21 @@ class AssetCatalogDAO(BaseDAO):
                 OR c.asset_name LIKE ?
             )
         """
-        count_sql = f"""
-            SELECT COUNT(*)
-            FROM dat_external_asset_catalog c
-            WHERE {where_sql}
-        """
         query_sql = f"""
+            WITH page AS (
+                SELECT c.catalog_id
+                FROM dat_external_asset_catalog c
+                WHERE {where_sql}
+                ORDER BY
+                    c.asset_code ASC,
+                    CASE c.source_id
+                        WHEN 'lixinren' THEN 0
+                        WHEN 'tickflow' THEN 1
+                        ELSE 9
+                    END,
+                    c.external_symbol ASC
+                LIMIT ? OFFSET ?
+            )
             SELECT
                 c.asset_code AS code,
                 c.asset_name AS name,
@@ -191,9 +204,8 @@ class AssetCatalogDAO(BaseDAO):
                     ELSE c.external_symbol
                 END AS source_code,
                 CASE WHEN m.asset_code IS NULL THEN 0 ELSE 1 END AS already_added
-            FROM dat_external_asset_catalog c
+            FROM page JOIN dat_external_asset_catalog c ON c.catalog_id = page.catalog_id
             LEFT JOIN sys_asset_meta m ON m.asset_code = c.asset_code
-            WHERE {where_sql}
             ORDER BY
                 c.asset_code ASC,
                 CASE c.source_id
@@ -202,19 +214,16 @@ class AssetCatalogDAO(BaseDAO):
                     ELSE 9
                 END,
                 c.external_symbol ASC
-            LIMIT ? OFFSET ?
         """
 
         with self.db_engine.get_connection(readonly=True) as conn:
             cursor = conn.cursor()
-            cursor.execute(count_sql, tuple(params))
-            total = cursor.fetchone()[0]
-            cursor.execute(query_sql, tuple(params + [page_size, offset]))
+            cursor.execute(query_sql, tuple(params + [page_size + 1, offset]))
             items = self._rows_to_dicts(cursor, cursor.fetchall())
 
         return {
-            "items": items,
-            "has_more": total > page * page_size,
+            "items": items[:page_size],
+            "has_more": len(items) > page_size,
         }
 
     def create_sync_log(self, sync_id: str, source_id: str, started_at: str) -> None:

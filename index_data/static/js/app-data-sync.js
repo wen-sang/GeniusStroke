@@ -253,6 +253,7 @@ function applyDataSyncStatus(status, { suppressAnnouncements = false, resetLogs 
         resetDataSyncResetTimer();
     }
 
+    if (previousRunning) apiReadCache.invalidateAll();
     if (!suppressAnnouncements && previousRunning) {
         announceDataSyncResultIfNeeded(dataSyncState.lastResult);
     }
@@ -393,6 +394,7 @@ function handleDataSyncStreamEvent(event) {
             current_step: dataSyncState.currentStep,
             total_steps: dataSyncState.totalSteps,
         };
+        apiReadCache.invalidateAll();
         dataSyncState.running = false;
         dataSyncState.elapsedSeconds = Number(payload.elapsed_seconds || dataSyncState.elapsedSeconds || 0);
         dataSyncState.statusKind = deriveDataSyncStatusKind(dataSyncState.lastResult);

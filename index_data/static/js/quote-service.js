@@ -9,7 +9,7 @@
             const normalized = String(code || '').trim();
             if (normalized) unique.add(normalized);
         });
-        return Array.from(unique);
+        return Array.from(unique).sort();
     }
 
     function normalizeCodes(codes) {
@@ -102,7 +102,7 @@
             return { quotes: cachedQuotes, summary, meta: { message: buildStatusMessage(summary) } };
         }
 
-        const batchKey = `${forceRefresh ? 'force:' : ''}${missingCodes.slice().sort().join(',')}`;
+        const batchKey = `${forceRefresh ? 'force:' : ''}${missingCodes.join(',')}`;
         let batchPromise = inFlightBatch.get(batchKey);
         if (!batchPromise) {
             batchPromise = (async () => {
