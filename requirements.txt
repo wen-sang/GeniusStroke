@@ -13,4 +13,4 @@ alembic>=1.13,<2
 requests>=2.31,<3
 tenacity>=8.3,<9
 orjson>=3.10,<4
-exchange-calendars==4.13.2
+exchange-calendars==4.13.5
